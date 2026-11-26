@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import {
   FaPhoneVolume,
@@ -7,268 +6,364 @@ import {
   FaFacebookF,
   FaInstagram,
   FaWhatsapp,
+  FaTiktok,
 } from "react-icons/fa6";
+
 import { CARD_PAYMENTS_ENABLED } from "@/lib/features";
 
-const Footer = () => {
+// ========================================
+// FOOTER LINK TYPES
+// ========================================
+
+type FooterLink = {
+  label: string;
+  href: string;
+  enabled: boolean;
+};
+
+// ========================================
+// QUICK LINKS
+// ========================================
+
+const quickLinks: FooterLink[] = [
+  {
+    label: "Shop All",
+    href: "/shop",
+    enabled: true,
+  },
+  {
+    label: "Categories",
+    href: "/shop",
+    enabled: true,
+  },
+  {
+    label: "About Us",
+    href: "/about",
+    enabled: true,
+  },
+  {
+    label: "Blogs",
+    href: "/blog",
+    enabled: true,
+  },
+  {
+    label: "Contact Us",
+    href: "/contact",
+    enabled: true,
+  },
+  {
+    label: "FAQ",
+    href: "/faq",
+    enabled: true,
+  },
+];
+
+// ========================================
+// CUSTOMER SERVICE LINKS
+// ========================================
+
+const customerLinks: FooterLink[] = [
+  {
+    label: "My Account",
+    href: "/account",
+    enabled: true,
+  },
+  {
+    label: "Order Tracking",
+    href: "/track-order",
+    enabled: true,
+  },
+  {
+    label: "Returns & Refunds",
+    href: "/returns",
+    enabled: true,
+  },
+  {
+    label: "Shipping Policy",
+    href: "/shipping",
+    enabled: true,
+  },
+  {
+    label: "Terms & Conditions",
+    href: "/terms",
+    enabled: true,
+  },
+  {
+    label: "Privacy Policy",
+    href: "/privacy",
+    enabled: true,
+  },
+];
+
+// ========================================
+// PRODUCT CATEGORY LINKS
+// ========================================
+
+const categoryLinks: FooterLink[] = [
+  {
+    label: "Herbal Capsules",
+    href: "/shop?category=Wellness",
+    enabled: true,
+  },
+  {
+    label: "Herbal Tea Bags",
+    href: "/shop?category=Herbal%20Tea",
+    enabled: true,
+  },
+  {
+    label: "Nutrition Products",
+    href: "/shop?category=Nutrition",
+    enabled: true,
+  },
+  {
+    label: "Spices",
+    href: "/shop?category=Kitchen%20Essentials",
+    enabled: true,
+  },
+  {
+    label: "Bundles & Offers",
+    href: "/offers",
+    enabled: true,
+  },
+];
+
+// ========================================
+// SOCIAL MEDIA CONFIGURATION
+// ========================================
+
+const socialLinks = [
+  {
+    label: "Facebook",
+    href: "https://facebook.com/deorafamily",
+    icon: FaFacebookF,
+    enabled: true,
+  },
+  {
+    label: "WhatsApp",
+    href: "https://wa.me/94775769353",
+    icon: FaWhatsapp,
+    enabled: true,
+  },
+  {
+    label: "Instagram",
+    href: "",
+    icon: FaInstagram,
+    enabled: false,
+  },
+  {
+    label: "TikTok",
+    href: "",
+    icon: FaTiktok,
+    enabled: false,
+  },
+];
+
+// ========================================
+// SHARED STYLES
+// ========================================
+
+const headingClass =
+  "mb-4 text-[13px] font-semibold uppercase tracking-wide text-white";
+
+const linkClass =
+  "transition-colors duration-200 hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-4";
+
+const socialClass =
+  "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/30 text-sm sm:h-9 sm:w-9";
+
+// ========================================
+// REUSABLE FOOTER LINK GROUP
+// ========================================
+
+function FooterLinkGroup({
+  title,
+  links,
+}: {
+  title: string;
+  links: FooterLink[];
+}) {
+  return (
+    <div className="min-w-0">
+      <h2 className={headingClass}>{title}</h2>
+
+      <ul className="space-y-2.5 text-[13px] leading-relaxed text-white/90">
+        {links.map((link) => (
+          <li key={link.label}>
+            {link.enabled ? (
+              <Link href={link.href} className={linkClass}>
+                {link.label}
+              </Link>
+            ) : (
+              <span
+                aria-disabled="true"
+                title="Coming soon"
+                className="cursor-default text-white/65"
+              >
+                {link.label}
+
+                <span className="sr-only"> (Coming soon)</span>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// ========================================
+// MAIN FOOTER COMPONENT
+// ========================================
+
+export default function Footer() {
   return (
     <footer
-      className="pt-[50px] px-5 text-white"
-      style={{ background: "var(--color-brand-dark)" }}
+      className="w-full px-4 pt-8 text-white sm:px-6 md:px-8 lg:px-10"
+      style={{
+        background: "var(--color-brand-dark)",
+      }}
     >
-      {/* 12-Column Grid for precise alignment matching the design.
-          Column spans: 2 + 2 + 2 + 2 + 2 + 2 = 12, so the row fills edge-to-edge
-          with no leftover gap on the right. */}
-      <div className="mx-auto grid max-w-300 grid-cols-1 gap-8 pb-16 md:grid-cols-2 lg:grid-cols-12 items-start">
-        {/* Brand Column (Logo & Text) */}
-        <div className="lg:col-span-2">
-          <div className="mb-6">
-            <Image
-              src="/footer-logo.png"
-              alt="DEORA Logo"
-              width={120}
-              height={40}
-              className="object-contain"
-              style={{ filter: "brightness(0) invert(1)" }}
-            />
-          </div>
-          <div className="flex items-center gap-3">
-            <Link
-              href="https://facebook.com/deorafamily"
-              target="_blank"
-              aria-label="Facebook"
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/30 transition-opacity hover:opacity-80"
-            >
-              <FaFacebookF />
-            </Link>
-            <Link
-              href="https://instagram.com"
-              target="_blank"
-              aria-label="Instagram"
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/30 transition-opacity hover:opacity-80"
-            >
-              <FaInstagram />
-            </Link>
-            <Link
-              href="https://wa.me/94775769353"
-              target="_blank"
-              aria-label="WhatsApp"
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/30 transition-opacity hover:opacity-80"
-            >
-              <FaWhatsapp />
-            </Link>
-          </div>
-        </div>
+      <div className="mx-auto max-w-7xl">
+        {/* RESPONSIVE FOOTER GRID */}
 
-        {/* Quick Links */}
-        <div className="lg:col-span-2">
-          <h4 className="mb-6 text-[14px] font-bold uppercase tracking-wide">
-            Quick Links
-          </h4>
-          <ul className="space-y-4 text-xs">
-            <li>
-              <Link
-                href="/shop"
-                className="transition-opacity hover:opacity-80 hover:underline"
-              >
-                Shop All
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/shop"
-                className="transition-opacity hover:opacity-80 hover:underline"
-              >
-                Categories
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/about"
-                className="transition-opacity hover:opacity-80 hover:underline"
-              >
-                About Us
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/blogs"
-                className="transition-opacity hover:opacity-80 hover:underline"
-              >
-                Blogs
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/contact"
-                className="transition-opacity hover:opacity-80 hover:underline"
-              >
-                Contact Us
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/faq"
-                className="transition-opacity hover:opacity-80 hover:underline"
-              >
-                FAQ
-              </Link>
-            </li>
-          </ul>
-        </div>
+        <div
+          className="
+            grid
+            grid-cols-1
+            items-start
+            gap-x-5
+            gap-y-8
+            min-[360px]:grid-cols-2
+            md:gap-x-10
+            md:gap-y-10
+            xl:grid-cols-[1fr_1fr_1fr_1.3fr]
+            xl:gap-x-8
+          "
+        >
+          {/* QUICK LINKS */}
 
-        {/* Customer Service */}
-        <div className="lg:col-span-2">
-          <h4 className="mb-6 text-[14px] font-bold uppercase tracking-wide">
-            Customer Service
-          </h4>
-          <ul className="space-y-4 text-xs">
-            <li>
-              <Link
-                href="/account"
-                className="transition-opacity hover:opacity-80 hover:underline"
-              >
-                My Account
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/track-order"
-                className="transition-opacity hover:opacity-80 hover:underline"
-              >
-                Order Tracking
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/returns"
-                className="transition-opacity hover:opacity-80 hover:underline"
-              >
-                Returns & Refunds
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/shipping"
-                className="transition-opacity hover:opacity-80 hover:underline"
-              >
-                Shipping Policy
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/terms"
-                className="transition-opacity hover:opacity-80 hover:underline"
-              >
-                Terms & Conditions
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/privacy"
-                className="transition-opacity hover:opacity-80 hover:underline"
-              >
-                Privacy Policy
-              </Link>
-            </li>
-          </ul>
-        </div>
+          <FooterLinkGroup title="Quick Links" links={quickLinks} />
 
-        {/* Categories */}
-        <div className="lg:col-span-2">
-          <h4 className="mb-6 text-[14px] font-bold uppercase tracking-wide">
-            Categories
-          </h4>
-          <ul className="space-y-4 text-xs">
-            <li>
-              <Link
-                href="/shop?category=Wellness"
-                className="transition-opacity hover:opacity-80 hover:underline"
-              >
-                Herbal Capsules
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/shop?category=Herbal%20Tea"
-                className="transition-opacity hover:opacity-80 hover:underline"
-              >
-                Herbal Tea Bags
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/shop?category=Nutrition"
-                className="transition-opacity hover:opacity-80 hover:underline"
-              >
-                Nutrition Products
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/shop?category=Kitchen%20Essentials"
-                className="transition-opacity hover:opacity-80 hover:underline"
-              >
-                Spices
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/offers"
-                className="transition-opacity hover:opacity-80 hover:underline"
-              >
-                Bundles & Offers
-              </Link>
-            </li>
-          </ul>
-        </div>
+          {/* CUSTOMER SERVICE */}
 
-        {/* Contact Us */}
-        <div className="lg:col-span-2">
-          <h4 className="mb-6 text-[14px] font-bold uppercase tracking-wide">
-            Contact Us
-          </h4>
-          <ul className="space-y-4 text-xs">
-            <li className="flex items-start gap-3">
-              <FaPhoneVolume className="mt-1 flex-shrink-0" />
-              <span>+94 77 576 9353</span>
-            </li>
-            <li className="flex items-start gap-3">
-              <FaRegEnvelope className="mt-1 flex-shrink-0" />
-              <span>hello.deoradryfoods@gmail.com</span>
-            </li>
-            <li className="flex items-start gap-3">
-              <FaLocationDot className="mt-1 flex-shrink-0" />
-              <span>159/2, Kumbuka North, Gonapala,Horana, Sri Lanka</span>
-            </li>
-          </ul>
-        </div>
+          <FooterLinkGroup title="Customer Service" links={customerLinks} />
 
-        {/* Payment Methods */}
-        {CARD_PAYMENTS_ENABLED && (
-          <div className="lg:col-span-2">
-            <h4 className="mb-6 text-[14px] font-bold uppercase tracking-wide">
-              Payment Methods
-            </h4>
-            <div className="inline-block rounded-md border border-white/30 p-4">
-              <span className="mb-1 block text-base font-bold">PayHere</span>
-              <span
-                className="block text-[10px] font-bold tracking-wider"
-                style={{ color: "var(--color-secondary)" }}
-              >
-                SANDBOX ENVIRONMENT
-              </span>
+          {/* PRODUCT CATEGORIES */}
+
+          <FooterLinkGroup title="Categories" links={categoryLinks} />
+
+          {/* CONTACT INFORMATION */}
+
+          <div className="min-w-0">
+            <h2 className={headingClass}>Contact Us</h2>
+
+            <ul className="space-y-3 text-[13px] leading-relaxed text-white/90">
+              {/* PHONE NUMBER */}
+
+              <li className="flex items-start gap-2">
+                <FaPhoneVolume className="mt-1 shrink-0" aria-hidden="true" />
+
+                <a href="tel:+94775769353" className={linkClass}>
+                  +94 77 576 9353
+                </a>
+              </li>
+
+              {/* EMAIL ADDRESS */}
+
+              <li className="flex min-w-0 items-start gap-2">
+                <FaRegEnvelope className="mt-1 shrink-0" aria-hidden="true" />
+
+                <a
+                  href="mailto:info@deora.com"
+                  className={`min-w-0 break-all ${linkClass}`}
+                >
+                  info@deora.com
+                </a>
+              </li>
+
+              {/* BUSINESS ADDRESS */}
+
+              <li className="flex min-w-0 items-start gap-2">
+                <FaLocationDot className="mt-1 shrink-0" aria-hidden="true" />
+
+                <address className="min-w-0 break-words not-italic">
+                  159/2, In front of camp, Kumbuka North, Gonapala, 12410, Sri
+                  Lanka{" "}
+                  <span role="img" aria-label="Sri Lankan flag">
+                    🇱🇰
+                  </span>
+                </address>
+              </li>
+            </ul>
+
+            {/* SOCIAL MEDIA ICONS */}
+
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              {socialLinks.map((social) => {
+                const Icon = social.icon;
+
+                return social.enabled ? (
+                  <a
+                    key={social.label}
+                    href={social.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={social.label}
+                    title={social.label}
+                    className={`${socialClass} transition-colors duration-200 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2`}
+                  >
+                    <Icon aria-hidden="true" />
+                  </a>
+                ) : (
+                  <span
+                    key={social.label}
+                    aria-disabled="true"
+                    aria-label={`${social.label} - Coming soon`}
+                    title={`${social.label} - Coming soon`}
+                    className={`${socialClass} cursor-default opacity-60`}
+                  >
+                    <Icon aria-hidden="true" />
+                  </span>
+                );
+              })}
             </div>
           </div>
-        )}
-      </div>
+        </div>
 
-      {/* Bottom Copyright Area */}
-      <div className="border-t border-white/20 py-5 text-center text-[13px]">
-        <p>&copy; 2026 DEORA. All Rights Reserved.</p>
+        {/* PAYMENT INFORMATION */}
+
+        <div
+          className="
+            mt-8
+            flex
+            flex-wrap
+            items-center
+            justify-center
+            gap-x-5
+            gap-y-2
+            border-t
+            border-white/20
+            py-4
+            text-center
+            text-xs
+            text-white/80
+          "
+        >
+          <span>Cash on Delivery</span>
+
+          <span>Bank Transfer</span>
+
+          <span>WhatsApp Orders</span>
+
+          {CARD_PAYMENTS_ENABLED && <span>PayHere - Sandbox</span>}
+        </div>
+
+        {/* COPYRIGHT SECTION */}
+
+        <div className="border-t border-white/20 py-4 text-center text-xs leading-relaxed text-white/80">
+          <p>&copy; {new Date().getFullYear()} DEORA. All Rights Reserved.</p>
+        </div>
       </div>
     </footer>
   );
-};
-
-export default Footer;
+}
