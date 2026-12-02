@@ -1,17 +1,25 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Suspense, useState, type FormEvent } from "react";
 import { useAuth } from "@/context/AuthContext";
 import PasswordInput from "@/components/PasswordInput";
 
 // Open redirect නතර කරන්න: site එකේ path එකක් විතරයි
 function safeNext(next: string | null): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  if (
+    !next ||
+    !next.startsWith("/") ||
+    next.startsWith("//") ||
+    next.includes(String.fromCharCode(92)) ||
+    /[\x00-\x20\x7f]/.test(next)
+  )
+    return "/";
+  return next;
 }
 
-export default function LoginPage() {
+function LoginContent() {
   const { login } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -20,12 +28,8 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
 
   // මුලින් null: server එකේ HTML එකයි browser එකේ පළමු render එකයි සමානයි
-  const [next, setNext] = useState<string | null>(null);
-
-  // Page එක load වුණාට පස්සේ විතරයි URL එක කියවන්නේ
-  useEffect(() => {
-    setNext(new URLSearchParams(window.location.search).get("next"));
-  }, []);
+  const searchParams = useSearchParams();
+  const next = searchParams.get("next");
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -34,16 +38,18 @@ export default function LoginPage() {
     setError("");
 
     const result = await login(email, password);
+
     if (!result.ok) {
-      // Email එක තහවුරු කරලා නැත්නම් verify page එකට
       if (result.code === "EMAIL_NOT_VERIFIED") {
         router.push(`/verify-email?email=${encodeURIComponent(email)}`);
         return;
       }
+
       setError(result.message || "Login failed");
       setLoading(false);
       return;
     }
+
     router.push(safeNext(next));
     router.refresh();
   };
@@ -140,5 +146,13 @@ export default function LoginPage() {
         </Link>
       </p>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<p>Loading...</p>}>
+      <LoginContent />
+    </Suspense>
   );
 }

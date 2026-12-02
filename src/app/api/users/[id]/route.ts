@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, authErrorResponse } from "@/lib/require-admin";
@@ -65,8 +66,8 @@ export async function PUT(
       select: USER_SAFE_FIELDS,
     });
     return NextResponse.json(updatedUser, { status: 200 });
-  } catch (error: any) {
-    if (error.code === "P2025") {
+  } catch (error: unknown) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
     console.error("PUT /api/users/[id] error:", error);
@@ -90,8 +91,8 @@ export async function DELETE(
     const { id } = await params;
     await prisma.user.delete({ where: { id } });
     return new NextResponse(null, { status: 204 });
-  } catch (error: any) {
-    if (error.code === "P2025") {
+  } catch (error: unknown) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
       return NextResponse.json({ message: "User not found" }, { status: 404 });
     }
     console.error("DELETE /api/users/[id] error:", error);

@@ -2,19 +2,45 @@ import { PrismaClient } from "@prisma/client";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 
-// ඔයාගේ .env එකේ තියෙන URL එක ගන්නවා
-const connectionString = process.env.DATABASE_URL;
+const globalForPrisma = globalThis as unknown as {
+  prisma?: PrismaClient;
+};
 
-// අලුත් Pool එකක් සහ Adapter එකක් හදනවා
-const pool = new Pool({ connectionString });
-const adapter = new PrismaPg(pool);
+function createPrismaClient(): PrismaClient {
+  const connectionString = process.env.DATABASE_URL;
 
-// Next.js වලදී connection ගොඩක් හැදෙන එක නවත්තන්න මේ විදියට පාවිච්චි කරනවා
-const globalForPrisma = global as unknown as { prisma: PrismaClient };
+  if (!connectionString) {
+    throw new Error("DATABASE_URL is not configured");
+  }
 
-export const prisma = globalForPrisma.prisma || new PrismaClient({ adapter });
+  const pool = new Pool({
+    connectionString,
+    max: 5,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
+  });
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+  pool.on("error", (error) => {
+    console.error("[Database Pool Error]", {
+      name: error.name,
+      message: error.message,
+    });
+  });
 
-// Interactive transaction වලට දෙන කාලය (Neon එකේ default 2s/5s මදි)
-export const TX_OPTIONS = { maxWait: 10_000, timeout: 20_000 };
+  const adapter = new PrismaPg(pool);
+
+  return new PrismaClient({ adapter });
+}
+
+export const prisma = globalForPrisma.prisma ?? createPrismaClient();
+
+if (process.env.NODE_ENV !== "production") {
+  globalForPrisma.prisma = prisma;
+}
+
+export const TX_OPTIONS = {
+  maxWait: 10_000,
+  timeout: 20_000,
+};

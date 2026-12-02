@@ -44,3 +44,11 @@ Built a full-stack e-commerce application using Next.js, TypeScript, Prisma and 
 5. Explain why payment notifications require signature verification and idempotency.
 
 **Portfolio integrity:** Describe only work you can demonstrate and explain; do not claim production usage statistics or independently audited security without evidence.
+
+## December 2026 Engineering Milestone
+
+Extended the platform with idempotent checkout, bank transfer verification, payment audit records, COD return handling, persistent email notifications, database read retries, product review moderation and a database-backed AI assistant.
+
+Validation evidence: 61 automated tests passed across 7 test files, 17 manual navbar and checkout regression checks passed, TypeScript and ESLint passed, and a local production build succeeded before release cleanup.
+
+The release candidate is awaiting final production verification. These results do not represent complete test coverage or an independent security audit.

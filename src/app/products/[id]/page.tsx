@@ -1,3 +1,4 @@
+import { publicReviews, reviewSummary } from "@/lib/reviews";
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Star, ChevronRight } from 'lucide-react';
@@ -25,6 +26,8 @@ export default async function ProductDetailsPage({ params }: { params: Params })
     notFound();
   }
 
+  const reviews = await publicReviews(product.id);
+  const summary = await reviewSummary(product.id);
   const relatedProducts = await getRelatedProducts(product.id, 4);
 
   const galleryImages =
@@ -61,11 +64,11 @@ export default async function ProductDetailsPage({ params }: { params: Params })
             {product.name}
           </h1>
 
-          {product.rating ? (
+          {summary.count > 0 ? (
             <div className="mt-2 flex items-center gap-1">
               <Star size={14} fill="var(--color-secondary)" style={{ color: 'var(--color-secondary)' }} />
               <span className="text-sm" style={{ color: 'var(--color-muted)' }}>
-                {product.rating} ({product.reviewCount ?? 0} reviews)
+                {summary.average.toFixed(1)} ({summary.count} reviews)
               </span>
             </div>
           ) : null}
@@ -86,6 +89,7 @@ export default async function ProductDetailsPage({ params }: { params: Params })
         </div>
       </div>
 
+      <section className="mt-12 space-y-3"><h2 className="text-xl font-bold">Verified customer reviews</h2>{!reviews.length && <p>No reviews yet.</p>}{reviews.map(r=><article key={r.id} className="border rounded p-4"><p>{r.rating}/5 · {r.name}</p><p>{r.quote}</p></article>)}<Link href="/account" className="underline">Review a delivered purchase</Link></section>
       {relatedProducts.length > 0 && (
         <div className="mt-16">
           <h2 className="font-display text-xl font-bold" style={{ color: 'var(--color-ink)' }}>

@@ -1,18 +1,15 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import PasswordInput from "@/components/PasswordInput";
 
-function safeNext(next: string | null): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
-}
-
-export default function RegisterPage() {
+function RegisterContent() {
   const { register } = useAuth();
   const router = useRouter();
+
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -20,13 +17,12 @@ export default function RegisterPage() {
     password: "",
     confirm: "",
   });
+
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [next, setNext] = useState<string | null>(null);
 
-  useEffect(() => {
-    setNext(new URLSearchParams(window.location.search).get("next"));
-  }, []);
+  const searchParams = useSearchParams();
+  const next = searchParams.get("next");
 
   const set = (k: string, v: string) => setForm((p) => ({ ...p, [k]: v }));
 
@@ -149,5 +145,13 @@ export default function RegisterPage() {
         </Link>
       </p>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<p>Loading...</p>}>
+      <RegisterContent />
+    </Suspense>
   );
 }

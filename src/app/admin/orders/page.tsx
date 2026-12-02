@@ -1,12 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import BankSlipForm from "@/components/BankSlipForm";
 import Link from "next/link";
+import { codPaymentTarget } from "@/lib/cod-flow";
 
 type OrderStatus =
   | "PENDING"
   | "CONFIRMED"
   | "PROCESSING"
+  | "DELIVERY_FAILED"
+  | "RETURNING"
+  | "RETURNED"
   | "SHIPPED"
   | "DELIVERED"
   | "CANCELLED";
@@ -34,6 +39,7 @@ type Order = {
       name: string;
     };
   }[];
+  bankSlip?: {status:string} | null;
   payment: {
     method: string;
     status: PaymentStatus;
@@ -50,7 +56,10 @@ const orderFlow: Record<OrderStatus, OrderStatus[]> = {
   PENDING: ["CONFIRMED", "CANCELLED"],
   CONFIRMED: ["PROCESSING", "CANCELLED"],
   PROCESSING: ["SHIPPED", "CANCELLED"],
-  SHIPPED: ["DELIVERED"],
+  SHIPPED: ["DELIVERED", "DELIVERY_FAILED"],
+  DELIVERY_FAILED: ["SHIPPED", "RETURNING"],
+  RETURNING: ["RETURNED"],
+  RETURNED: [],
   DELIVERED: [],
   CANCELLED: [],
 };
@@ -81,9 +90,11 @@ const money = (amount: number | string) =>
   })}`;
 
 const readable = (value: string) =>
-  value.charAt(0) + value.slice(1).toLowerCase();
+  value.charAt(0) + value.slice(1).toLowerCase().replaceAll("_", " ");
 
 export default function AdminOrdersPage() {
+  const [reasons, setReasons] = useState<Record<string,string>>({});
+  const [quantities, setQuantities] = useState<Record<string,string>>({});
   const [orders, setOrders] = useState<Order[]>([]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [search, setSearch] = useState("");
@@ -131,7 +142,10 @@ export default function AdminOrdersPage() {
   }, []);
 
   useEffect(() => {
-    void loadOrders();
+    const timer = window.setTimeout(() => {
+      void loadOrders();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [loadOrders]);
 
   const updateDraft = (orderId: string, field: keyof Draft, value: string) => {
@@ -173,13 +187,23 @@ export default function AdminOrdersPage() {
       const payload: {
         orderStatus?: OrderStatus;
         paymentStatus?: PaymentStatus;
+        reason?: string;
+        returnQuantities?: Record<string,number>;
       } = {};
 
       if (orderChanged) {
         payload.orderStatus = draft.orderStatus;
       }
 
-      if (paymentChanged) {
+      if (order.payment?.method === "CASH_ON_DELIVERY") {
+        if (draft.orderStatus === "DELIVERED" && !window.confirm("Confirm courier verified delivery and customer payment?")) return;
+        if (draft.orderStatus === "DELIVERY_FAILED") payload.reason = reasons[order.id] ?? "";
+        if (draft.orderStatus === "RETURNED") {
+          if (order.items.some(item => quantities[item.id] === undefined || quantities[item.id] === "")) throw new Error("Enter inspected sellable quantity for every item, including zero.");
+          if (!window.confirm("Confirm physical receipt and inspected sellable quantities?")) return;
+          payload.returnQuantities = Object.fromEntries(order.items.map(item => [item.id, Number(quantities[item.id])]));
+        }
+      } else if (paymentChanged) {
         payload.paymentStatus = draft.paymentStatus;
       }
 
@@ -346,6 +370,9 @@ export default function AdminOrdersPage() {
                 <option value="PROCESSING">Processing</option>
                 <option value="SHIPPED">Shipped</option>
                 <option value="DELIVERED">Delivered</option>
+                <option value="DELIVERY_FAILED">Delivery failed</option>
+                <option value="RETURNING">Returning</option>
+                <option value="RETURNED">Returned</option>
                 <option value="CANCELLED">Cancelled</option>
                 <option value="UNPAID">Payment pending</option>
               </select>
@@ -383,12 +410,14 @@ export default function AdminOrdersPage() {
                   (status, index, all) =>
                     all.indexOf(status) === index &&
                     !(
-                      order.payment?.method === "CARD" &&
-                      (status === "PAID" || status === "FAILED")
+                      (order.payment?.method === "CARD" &&
+                      (status === "PAID" || status === "FAILED")) ||
+                      (order.payment?.method === "BANK_TRANSFER" && status === "PAID" && paymentStatus !== "PAID")
                     ),
                 );
 
-                const orderOptions = [order.status, ...orderFlow[order.status]];
+                const isCod = order.payment?.method === "CASH_ON_DELIVERY";
+                const orderOptions = [order.status, ...orderFlow[order.status]].filter(status => isCod || !["DELIVERY_FAILED", "RETURNING", "RETURNED"].includes(status));
 
                 const changed =
                   draft.orderStatus !== order.status ||
@@ -497,6 +526,7 @@ export default function AdminOrdersPage() {
                           </ul>
                         </div>
 
+                        {order.payment?.method === "BANK_TRANSFER" && order.bankSlip?.status === "PENDING" && <BankSlipForm orderId={order.id} admin onSaved={() => void loadOrders()} />}
                         <div className="mt-5 space-y-3 border-t border-[#E5E6DD] pt-4">
                           <div>
                             <label
@@ -526,7 +556,10 @@ export default function AdminOrdersPage() {
                             </select>
                           </div>
 
-                          {order.payment && (
+                          {isCod && <p className="text-sm">Payment after save: {draft.orderStatus === order.status ? paymentStatus : codPaymentTarget(draft.orderStatus, paymentStatus)}</p>}
+                          {isCod && draft.orderStatus === "DELIVERY_FAILED" && order.status !== "DELIVERY_FAILED" && <label className="block text-sm">Delivery failure reason<textarea className="block w-full border rounded p-2" maxLength={500} value={reasons[order.id] ?? ""} onChange={e=>setReasons(old=>({...old,[order.id]:e.target.value}))}/></label>}
+                          {isCod && draft.orderStatus === "RETURNED" && order.status !== "RETURNED" && <div className="space-y-2"><p className="text-sm">Enter physically received, inspected sellable quantities only.</p>{order.items.map(item=><label key={item.id} className="block text-sm">{item.product.name} (max {item.quantity})<input className="block w-full border rounded p-2" type="number" min={0} max={item.quantity} step={1} value={quantities[item.id] ?? ""} onChange={e=>setQuantities(old=>({...old,[item.id]:e.target.value}))}/></label>)}</div>}
+                          {order.payment && !isCod && (
                             <div>
                               <label
                                 htmlFor={`payment-${order.id}`}

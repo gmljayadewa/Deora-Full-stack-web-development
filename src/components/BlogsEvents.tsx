@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { BLOG_POSTS } from '../lib/blog-posts';
@@ -42,10 +43,10 @@ export default function BlogsSection() {
               style={{ background: 'var(--color-surface)' }}
             >
               {post.image && (
-                <img
+                <Image
                   src={post.image}
                   alt={post.title}
-                  className="h-full w-full object-contain"
+                  fill sizes="(max-width: 640px) 100vw, 33vw" className="object-contain p-4"
                 />
               )}
             </div>

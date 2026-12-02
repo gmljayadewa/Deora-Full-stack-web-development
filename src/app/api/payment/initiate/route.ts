@@ -6,6 +6,8 @@ import { DELIVERY_FEE } from "@/lib/shipping";
 import { decrementStock, OutOfStockError } from "@/services/inventory.service";
 import { CARD_PAYMENTS_ENABLED } from "@/lib/features";
 
+import { isCheckoutEnabled } from "@/lib/checkout-availability";
+
 const MAX_LINES = 50;
 const MAX_QTY = 99;
 
@@ -13,7 +15,7 @@ type CartLine = { productId: string; quantity: number };
 
 export async function POST(request: NextRequest) {
   try {
-    if (!CARD_PAYMENTS_ENABLED) {
+    if (!CARD_PAYMENTS_ENABLED || !isCheckoutEnabled()) {
       return NextResponse.json(
         { message: "Card payments are not available yet." },
         { status: 403 },

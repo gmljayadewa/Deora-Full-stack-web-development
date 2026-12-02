@@ -1,8 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import {
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
 import { useCart } from "../../context/CartContext";
 import { DELIVERY_FEE } from "../../lib/shipping";
 import type { Product } from "@/lib/products";
@@ -24,26 +32,50 @@ function formatPrice(value: number): string {
 
 type CheckoutItem = { product: Product; quantity: number };
 
-export default function CheckoutPage() {
+function subscribe() {
+  return () => {};
+}
+
+function getClientSnapshot() {
+  return true;
+}
+
+function getServerSnapshot() {
+  return false;
+}
+
+function CheckoutContent() {
   const { items, ready, clearCart } = useCart();
   const router = useRouter();
+  const { user, ready: authReady } = useAuth();
 
-  // Buy Now: ekama product eka + payment method eka (URL eke ?method=...)
-  const [buyNow, setBuyNow] = useState<CheckoutItem | null>(null);
-  const [method, setMethod] = useState<PayMethod | null>(null);
+  const searchParams = useSearchParams();
+  const m = searchParams.get("method");
+
+  const initialMethod =
+    m &&
+    Object.prototype.hasOwnProperty.call(PAY_LABELS, m) &&
+    (m !== "CARD" || CARD_PAYMENTS_ENABLED)
+      ? (m as PayMethod)
+      : null;
+
+  const [method, setMethod] = useState<PayMethod | null>(initialMethod);
+
   const [methodError, setMethodError] = useState("");
-  const [buyNowChecked, setBuyNowChecked] = useState(false);
+
+  const buyNowChecked = useSyncExternalStore(
+    subscribe,
+    getClientSnapshot,
+    getServerSnapshot,
+  );
+
+  const buyNow = buyNowChecked && initialMethod ? loadBuyNow() : null;
 
   useEffect(() => {
-    const m = new URLSearchParams(window.location.search).get("method");
-    if (m && m in PAY_LABELS && (m !== "CARD" || CARD_PAYMENTS_ENABLED)) {
-      setMethod(m as PayMethod);
-      setBuyNow(loadBuyNow());
-    } else {
-      clearBuyNow(); // cart eken enawa nam, kalin cancel karapu Buy Now eka ain karanna
+    if (!initialMethod) {
+      clearBuyNow();
     }
-    setBuyNowChecked(true);
-  }, []);
+  }, [initialMethod]);
 
   // Buy Now nam ekama product eka, nathnam cart eka
   const checkoutItems: CheckoutItem[] = buyNow ? [buyNow] : items;
@@ -54,7 +86,6 @@ export default function CheckoutPage() {
 
   const [formData, setFormData] = useState({
     fullName: "",
-    email: "",
     phone: "",
     address: "",
     city: "",
@@ -69,18 +100,44 @@ export default function CheckoutPage() {
 
   const [loading, setLoading] = useState(false);
   const paymentRef = useRef<HTMLDivElement>(null);
+
+  const submittingRef = useRef(false);
+
+  const checkoutAttemptRef = useRef<{
+    fingerprint: string;
+    key: string;
+  } | null>(null);
   // Order eka dapu passe cart eka hisa wenakota shop ekata redirect wena eka nawaththanna
   const orderPlaced = useRef(false);
 
-  useEffect(() => {
-    if (orderPlaced.current) return;
-    if (buyNowChecked && ready && checkoutItems.length === 0)
-      router.push("/shop");
-  }, [buyNowChecked, ready, checkoutItems.length, router]);
+ useEffect(() => {
+  if (!authReady || orderPlaced.current) return;
+
+  if (!user) {
+    const next = window.location.pathname + window.location.search;
+    router.replace(`/login?next=${encodeURIComponent(next)}`);
+    return;
+  }
+
+  if (buyNowChecked && ready && checkoutItems.length === 0) {
+    router.replace("/shop");
+  }
+}, [
+  authReady,
+  user,
+  buyNowChecked,
+  ready,
+  checkoutItems.length,
+  router,
+]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (loading) return; // guard against double-click
+    if (!user) {
+      router.push("/login?next=/checkout");
+      return;
+    }
+    if (submittingRef.current || loading) return; // guard against double-click
 
     if (!method) {
       setMethodError("Please choose a payment method");
@@ -91,6 +148,7 @@ export default function CheckoutPage() {
       });
       return;
     }
+    submittingRef.current = true;
 
     setLoading(true);
 
@@ -103,18 +161,36 @@ export default function CheckoutPage() {
     try {
       // ===== COD / Bank Transfer / WhatsApp =====
       if (method !== "CARD") {
+        const orderPayload = {
+          paymentMethod: method,
+          customerName: formData.fullName,
+          phone: formData.phone,
+          note: formData.note,
+          shippingAddress,
+          items: lineItems,
+        };
+
+        const payloadFingerprint = JSON.stringify(orderPayload);
+
+        if (
+          !checkoutAttemptRef.current ||
+          checkoutAttemptRef.current.fingerprint !== payloadFingerprint
+        ) {
+          checkoutAttemptRef.current = {
+            fingerprint: payloadFingerprint,
+            key: crypto.randomUUID(),
+          };
+        }
+
+        const idempotencyKey = checkoutAttemptRef.current.key;
         const res = await fetch("/api/orders", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": idempotencyKey,
+          },
           credentials: "include",
-          body: JSON.stringify({
-            paymentMethod: method,
-            customerName: formData.fullName,
-            phone: formData.phone,
-            note: formData.note,
-            shippingAddress,
-            items: lineItems,
-          }),
+          body: JSON.stringify(orderPayload),
         });
 
         if (res.status === 401) {
@@ -225,7 +301,7 @@ export default function CheckoutPage() {
         amount: data.amount,
         first_name: firstName,
         last_name: lastName,
-        email: formData.email,
+        email: user.email,
         phone: formData.phone,
         address: formData.address,
         city: formData.city,
@@ -252,10 +328,19 @@ export default function CheckoutPage() {
           : "Something went wrong. Please try again.",
       );
       setLoading(false);
+    } finally {
+      submittingRef.current = false;
     }
   };
 
   // Wait for the saved cart to load; the effect above redirects when it is empty
+  if (!authReady) return null;
+  if (!user)
+    return (
+      <p className="p-8">
+        Please <a href="/login?next=/checkout">log in</a> to place an order.
+      </p>
+    );
   if (!ready || !buyNowChecked || checkoutItems.length === 0) return null;
 
   // ක්‍රමයක් තෝරලා නැත්නම් button එකෙන්ම කියනවා
@@ -321,8 +406,8 @@ export default function CheckoutPage() {
                 <input
                   required
                   type="email"
-                  value={formData.email}
-                  onChange={(e) => handleChange("email", e.target.value)}
+                  value={user?.email ?? ""}
+                  readOnly
                   className="mt-1 w-full rounded-md border px-4 py-2 text-sm outline-none"
                   style={{
                     borderColor: "var(--color-line)",
@@ -585,5 +670,19 @@ export default function CheckoutPage() {
         </div>
       </form>
     </div>
+  );
+}
+
+function CheckoutRoute() {
+  const searchParams = useSearchParams();
+
+  return <CheckoutContent key={searchParams.toString()} />;
+}
+
+export default function CheckoutPage() {
+  return (
+    <Suspense fallback={<p>Loading checkout...</p>}>
+      <CheckoutRoute />
+    </Suspense>
   );
 }

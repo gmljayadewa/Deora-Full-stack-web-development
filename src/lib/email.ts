@@ -1,6 +1,6 @@
 type Mail = { to: string; subject: string; text: string; html: string };
 
-export async function sendEmail({ to, subject, text, html }: Mail) {
+export async function sendEmail({ to, subject, text, html }: Mail, idempotencyKey?: string) {
   const key = process.env.RESEND_API_KEY;
 
   if (!key) {
@@ -17,9 +17,11 @@ export async function sendEmail({ to, subject, text, html }: Mail) {
 
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
+    signal: AbortSignal.timeout(8000),
     headers: {
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/json",
+      ...(idempotencyKey ? {"Idempotency-Key": idempotencyKey} : {}),
     },
     body: JSON.stringify({
       from: process.env.EMAIL_FROM ?? "Deora <onboarding@resend.dev>",

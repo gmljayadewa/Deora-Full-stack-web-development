@@ -1,8 +1,11 @@
+import { prisma } from "@/lib/prisma";
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight } from 'lucide-react';
 
-export default function PromoBanner() {
+export default async function PromoBanner() {
+  const product = await prisma.product.findFirst({where:{name:"Lotus Tea",isActive:true}});
+  if (!product) return null;
   return (
     <section className="mx-auto max-w-6xl px-6 pb-14">
       <div
@@ -25,14 +28,14 @@ export default function PromoBanner() {
             Boost your immunity every day with our best-selling herbal teas.
           </p>
           <p className="mt-4 text-xl font-bold" style={{ color: 'var(--color-ink)' }}>
-            Rs. 1,200.00
+            Rs. {Number(product.price).toLocaleString("en-LK", {minimumFractionDigits:2,maximumFractionDigits:2})}
           </p>
           <Link
-            href="/shop"
+            href={`/products/${product.id}`}
             className="mt-4 inline-flex items-center gap-2 rounded-md px-6 py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5"
             style={{ background: 'var(--color-brand-dark)' }}
           >
-            Shop Best Sellers <ArrowRight size={16} />
+            View Product <ArrowRight size={16} />
           </Link>
         </div>
 

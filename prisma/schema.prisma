@@ -161,7 +161,11 @@ model Order {
   user            User          @relation(fields: [userId], references: [id])
   items           OrderItem[]
   payment         Payment?
+  bankSlip        BankSlip?
+  idempotencyKey  String? @db.VarChar(100)
+  idempotencyHash String? @db.VarChar(64)
 
+  @@unique([userId, idempotencyKey])
   @@index([userId])
   @@index([status])
   @@map("orders")
@@ -182,6 +186,8 @@ model OrderItem {
 
   order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product   Product  @relation(fields: [productId], references: [id])
+
+  review Review?
 
   @@index([orderId])
   @@index([productId])
@@ -266,6 +272,9 @@ enum OrderStatus {
   CONFIRMED
   PROCESSING
   SHIPPED
+  DELIVERY_FAILED
+  RETURNING
+  RETURNED
   DELIVERED
   CANCELLED
 }
@@ -287,4 +296,56 @@ enum PaymentStatus {
 enum BlogContentType {
   BLOG
   VLOG
+}
+model Review {
+  id String @id @default(cuid())
+  orderItemId String @unique
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  rating Int
+  comment String
+  status ReviewStatus @default(PENDING)
+  createdAt DateTime @default(now())
+  @@index([status, createdAt])
+  @@map("reviews")
+}
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model BankSlip {
+  orderId String @id
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  content Bytes
+  mime String
+  status String @default("PENDING")
+  uploadedAt DateTime @default(now())
+  reviewedAt DateTime?
+  reviewedBy String?
+  reference String? @unique
+  reason String?
+  @@map("bank_slips")
+}
+model PaymentAudit {
+  id String @id @default(cuid())
+  orderId String
+  actorId String
+  action String
+  reference String?
+  createdAt DateTime @default(now())
+  @@index([orderId])
+  @@map("payment_audits")
+}
+model EmailJob {
+  id String @id @default(cuid())
+  recipient String
+  subject String
+  body String
+  attempts Int @default(0)
+  nextAt DateTime @default(now())
+  sentAt DateTime?
+  leaseUntil DateTime?
+  @@index([sentAt, nextAt])
+  @@map("email_jobs")
 }

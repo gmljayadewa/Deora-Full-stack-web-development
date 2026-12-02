@@ -15,6 +15,9 @@ const statusStyle: Record<string, string> = {
   PENDING: "bg-[#FBF0D9] text-[#805B1B] ring-1 ring-inset ring-[#EAD6A5]",
   CONFIRMED: "bg-[#E8F1EB] text-[#1B4332] ring-1 ring-inset ring-[#C8DFCF]",
   PROCESSING: "bg-[#E8EDFA] text-[#3455A4] ring-1 ring-inset ring-[#CFD8F3]",
+  DELIVERY_FAILED: "bg-red-100 text-red-800",
+  RETURNING: "bg-amber-100 text-amber-800",
+  RETURNED: "bg-gray-100 text-gray-800",
   SHIPPED: "bg-[#E8EDFA] text-[#3455A4] ring-1 ring-inset ring-[#CFD8F3]",
   DELIVERED: "bg-[#E1F1E5] text-[#24633B] ring-1 ring-inset ring-[#B9DDC3]",
   CANCELLED: "bg-[#F8E7E7] text-[#A12C2C] ring-1 ring-inset ring-[#F1C6C6]",
@@ -380,7 +383,7 @@ export default async function AdminDashboardPage() {
                             }`}
                           >
                             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
-                            {order.status}
+                            {order.status.replaceAll("_", " ")}
                           </span>
                         </td>
                       </tr>
@@ -508,6 +511,14 @@ export default async function AdminDashboardPage() {
                 icon: "products",
                 color: "bg-[#FBF0D9] text-[#805B1B]",
                 border: "hover:border-[#EAD6A5]",
+              },
+              {
+                title: "Reviews",
+                description: "Moderate verified customer reviews.",
+                href: "/admin/reviews",
+                icon: "blog",
+                color: "bg-[#E8F1EB] text-[#1B4332]",
+                border: "hover:border-[#B8D4C0]",
               },
               {
                 title: "Blog",

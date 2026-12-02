@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, authErrorResponse } from "@/lib/require-admin";
@@ -45,8 +46,8 @@ export async function PUT(
     // isActive: true condition eka ain kala, eka nisa inactive product ekak reactivate karanna puluwan
     const updatedProduct = await prisma.product.update({ where: { id }, data });
     return NextResponse.json(updatedProduct, { status: 200 });
-  } catch (error: any) {
-    if (error.code === "P2025") {
+  } catch (error: unknown) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
       return NextResponse.json(
         { message: "Product not found" },
         { status: 404 },
@@ -76,8 +77,8 @@ export async function DELETE(
     });
 
     return new NextResponse(null, { status: 204 });
-  } catch (error: any) {
-    if (error.code === "P2025") {
+  } catch (error: unknown) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
       return NextResponse.json(
         { message: "Product not found" },
         { status: 404 },
