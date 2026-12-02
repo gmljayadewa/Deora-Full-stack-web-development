@@ -63,7 +63,7 @@ export default function TrackOrderPage() {
         </ol>
 
         <p className="mt-6 border-t pt-4 text-sm text-gray-600">
-          Cancelled: The order has been cancelled.
+          Cancelled: The order has been cancelled. Delivery failed: Delivery was unsuccessful. Returning: The parcel is on its way back. Returned: The parcel has been received back by Deora.
         </p>
       </section>
     </ServicePageLayout>
