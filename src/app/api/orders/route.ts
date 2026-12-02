@@ -11,6 +11,9 @@ import {
 import { DELIVERY_FEE } from "@/lib/shipping";
 import { decrementStock, OutOfStockError } from "@/services/inventory.service";
 
+import { isCheckoutEnabled } from "@/lib/checkout-availability";
+import { queueOrderEmail, queueAdminEmail } from "@/lib/order-email";
+
 const METHOD_MAP = {
   COD: "CASH_ON_DELIVERY",
   BANK: "BANK_TRANSFER",
@@ -200,7 +203,7 @@ function existingOrderResponse(order: SavedOrder, expectedHash: string) {
   });
 }
 
-export async function GET(_request: NextRequest) {
+export async function GET() {
   try {
     const auth = await requireAdmin();
     const authError = authErrorResponse(auth);
@@ -228,6 +231,7 @@ export async function GET(_request: NextRequest) {
             },
           },
         },
+        bankSlip: {select:{status:true}},
         payment: {
           select: {
             method: true,
@@ -258,6 +262,8 @@ export async function POST(request: NextRequest) {
     }
 
     const userId = auth.user.id;
+    const account = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, emailVerified: true } });
+    if (!account?.emailVerified) return jsonError("Verify your account email before checkout", 403);
 
     const key = request.headers.get("Idempotency-Key");
 
@@ -319,6 +325,8 @@ export async function POST(request: NextRequest) {
       return existingOrderResponse(existing, requestHash);
     }
 
+    if (!isCheckoutEnabled()) return jsonError("Checkout is temporarily unavailable", 503);
+
     const products = await prisma.product.findMany({
       where: {
         id: {
@@ -364,7 +372,7 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        return tx.order.create({
+        const created = await tx.order.create({
           data: {
             userId,
             idempotencyKey: key,
@@ -391,6 +399,9 @@ export async function POST(request: NextRequest) {
             },
           },
         });
+        await queueOrderEmail(tx, account.email, created.id, "placed");
+        await queueAdminEmail(tx, created.id, "New order", `Total: LKR ${totalAmount.toFixed(2)}\nPayment: ${method}`);
+        return created;
       }, TX_OPTIONS);
 
       return NextResponse.json({

@@ -1,31 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 
 type View = "loading" | "verified" | "error" | "sent";
 
-export default function VerifyEmailPage() {
-  const [view, setView] = useState<View>("loading");
-  const [email, setEmail] = useState("");
+function VerifyEmailContent() {
+  const searchParams = useSearchParams();
+  const token = searchParams.get("token");
+
+  const [view, setView] = useState<View>(token ? "loading" : "sent");
+
+  const [email, setEmail] = useState(searchParams.get("email") ?? "");
   const [message, setMessage] = useState("");
   const [resendMsg, setResendMsg] = useState("");
   const [sending, setSending] = useState(false);
   const ran = useRef(false); // dev mode එකේ effect එක දෙපාරක් run වෙන එක නවත්තන්න
 
   useEffect(() => {
-    if (ran.current) return;
+    if (!token || ran.current) return;
+
     ran.current = true;
-
-    const params = new URLSearchParams(window.location.search);
-    const token = params.get("token");
-    setEmail(params.get("email") ?? "");
-
-    // token නැත්නම්: register වුණාම එන "email එක check කරන්න" තිරය
-    if (!token) {
-      setView("sent");
-      return;
-    }
 
     fetch("/api/auth/verify-email", {
       method: "POST",
@@ -34,6 +30,7 @@ export default function VerifyEmailPage() {
     })
       .then(async (res) => {
         const data = await res.json().catch(() => null);
+
         if (res.ok) {
           setView("verified");
         } else {
@@ -45,7 +42,7 @@ export default function VerifyEmailPage() {
         setMessage("Something went wrong. Please try again.");
         setView("error");
       });
-  }, []);
+  }, [token]);
 
   const resend = async () => {
     if (sending || !email) return;
@@ -172,5 +169,19 @@ export default function VerifyEmailPage() {
         </Link>
       </p>
     </div>
+  );
+}
+
+function VerifyEmailRoute() {
+  const searchParams = useSearchParams();
+
+  return <VerifyEmailContent key={searchParams.toString()} />;
+}
+
+export default function VerifyEmailPage() {
+  return (
+    <Suspense fallback={<p>Loading...</p>}>
+      <VerifyEmailRoute />
+    </Suspense>
   );
 }

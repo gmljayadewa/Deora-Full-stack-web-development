@@ -54,7 +54,10 @@ export default function AdminInventoryPage() {
   }, []);
 
   useEffect(() => {
-    void loadInventory();
+    const timer = window.setTimeout(() => {
+      void loadInventory();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [loadInventory]);
 
   const filteredProducts = useMemo(() => {

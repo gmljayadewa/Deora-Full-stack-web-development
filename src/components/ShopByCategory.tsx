@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
@@ -39,7 +40,7 @@ export default function ShopByCategory() {
             className="group block"
           >
             <div className="relative aspect-square w-full overflow-hidden rounded-lg" style={{ background: 'var(--color-surface)' }}>
-              <img src={cat.image} alt={cat.label} className="h-full w-full object-cover" />
+              <Image src={cat.image} alt={cat.label} fill sizes="(max-width: 640px) 50vw, 25vw" className="object-cover" />
             </div>
             <div className="mt-3 flex items-center justify-between">
               <span className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>

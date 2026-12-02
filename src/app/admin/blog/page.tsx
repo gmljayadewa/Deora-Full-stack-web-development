@@ -226,7 +226,10 @@ export default function AdminBlogPage() {
   }, []);
 
   useEffect(() => {
-    void loadPosts();
+    const timer = window.setTimeout(() => {
+      void loadPosts();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [loadPosts]);
 
   function change<K extends keyof BlogForm>(key: K, value: BlogForm[K]) {

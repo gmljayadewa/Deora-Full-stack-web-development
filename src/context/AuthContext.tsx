@@ -42,9 +42,16 @@ async function post(url: string, body?: unknown) {
     credentials: "include",
     body: body ? JSON.stringify(body) : undefined,
   });
-  let data: any = null;
+  let data: { message?: string; code?: string } | null = null;
   try {
-    data = await res.json();
+    const raw: unknown = await res.json();
+    if (typeof raw === "object" && raw !== null) {
+      const value = raw as Record<string, unknown>;
+      data = {
+        message: typeof value.message === "string" ? value.message : undefined,
+        code: typeof value.code === "string" ? value.code : undefined,
+      };
+    }
   } catch {
     // not JSON
   }

@@ -90,3 +90,20 @@ The authentication tests were reported passing during the November 2026 developm
 ## Repository note
 
 The README and API documentation in the previous snapshot contained unresolved merge markers and outdated NextAuth references. This documentation set replaces those descriptions with a source-aligned overview. Deployment verification, live customer behavior and business impact should not be claimed without independent evidence.
+
+## December 2026 Release Candidate
+
+- Authenticated and idempotent checkout.
+- Bank transfer slip verification and payment audit history.
+- COD delivery failure and inventory return workflows.
+- Persistent customer and admin email notification queue.
+- Database resilience with bounded read retries.
+- Database-backed Deo AI Assistant.
+- Product reviews and admin moderation.
+- Responsive mobile account and navigation improvements.
+
+Local validation: 61 automated tests passed across 7 test files, TypeScript and ESLint passed, and production build succeeded before release cleanup.
+
+Card payments remain disabled. Production migration, notification scheduling and smoke testing remain pending.
+
+See [Release Notes](RELEASE_NOTES.md) for details.

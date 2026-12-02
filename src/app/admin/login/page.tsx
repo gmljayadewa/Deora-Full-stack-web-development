@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import PasswordInput from "@/components/PasswordInput";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -13,6 +14,7 @@ export default function AdminLoginPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (loading) return;
     setError("");
     setLoading(true);
 
@@ -36,14 +38,14 @@ export default function AdminLoginPage() {
           method: "POST",
           credentials: "include",
         });
-        setError("Admin account එකකින් login වෙන්න.");
+        setError("Sign in with an authorised administrator account.");
         return;
       }
 
       router.replace("/admin");
       router.refresh();
     } catch {
-      setError("Connection error. නැවත උත්සාහ කරන්න.");
+      setError("Connection error. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -96,16 +98,18 @@ export default function AdminLoginPage() {
             >
               Password
             </label>
-            <input
+            <PasswordInput
               id="password"
-              type="password"
               autoComplete="current-password"
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-green-800 focus:ring-2 focus:ring-green-800/10"
-              placeholder="Enter your password"
             />
+            <div className="mt-2 text-right">
+              <Link href="/forgot-password" className="text-sm text-green-800 underline">
+                Forgot password?
+              </Link>
+            </div>
           </div>
 
           {error && (
@@ -125,6 +129,9 @@ export default function AdminLoginPage() {
             {loading ? "Signing in..." : "Sign in to Dashboard"}
           </button>
         </form>
+        <p className="mt-6 text-center text-sm text-gray-500">
+          Need admin access? Contact the system administrator.
+        </p>
       </section>
     </main>
   );

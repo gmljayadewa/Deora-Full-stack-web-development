@@ -1,3 +1,4 @@
+import { publicReviews } from "@/lib/reviews";
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, Award, Leaf as LeafIcon, ShieldCheck, Truck, Quote } from 'lucide-react';
@@ -9,13 +10,8 @@ const REASONS = [
   { icon: Truck, label: 'Fast Delivery', sub: 'Quick island-wide delivery' },
 ];
 
-const TESTIMONIALS = [
-  { quote: 'Deora products have made a huge difference in my daily wellness routine. Highly recommended!', name: 'Nirosha Perera', rating: 5 },
-  { quote: 'Excellent quality and amazing customer service. My favorite herbal tea!', name: 'Chaminda Silva', rating: 5 },
-  { quote: '100% natural products you can trust for a healthier lifestyle.', name: 'Sanduni Wijesinghe', rating: 5 },
-];
-
-export default function WhyChooseDeora() {
+export default async function WhyChooseDeora() {
+  const reviews = await publicReviews(undefined, 3);
   return (
     <section className="mx-auto max-w-6xl px-6 pb-14">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_1fr_1.4fr]">
@@ -34,14 +30,14 @@ export default function WhyChooseDeora() {
             >
               Special Offer
             </span>
-            <p className="mt-3 text-lg font-bold text-white">Up to 20% OFF on Wellness Bundles</p>
+            <p className="mt-3 text-lg font-bold text-white">Wellness Bundle — Coming Soon</p>
           </div>
           <Link
-            href="/shop"
+            href="/offers/wellness-bundle"
             className="relative mt-4 inline-flex w-fit items-center gap-2 rounded-md bg-white px-4 py-2 text-sm font-semibold"
             style={{ color: 'var(--color-brand-dark)' }}
           >
-            Shop Now <ArrowRight size={14} />
+            View Offer <ArrowRight size={14} />
           </Link>
         </div>
 
@@ -73,8 +69,9 @@ export default function WhyChooseDeora() {
             What Our Customers Say
           </h3>
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-1">
-            {TESTIMONIALS.map((t) => (
-              <TestimonialCard key={t.name} {...t} />
+            {reviews.length === 0 && <p>No customer reviews yet.</p>}
+            {reviews.map((t) => (
+              <TestimonialCard key={t.id} {...t} />
             ))}
           </div>
         </div>

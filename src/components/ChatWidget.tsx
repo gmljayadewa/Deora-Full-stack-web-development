@@ -3,99 +3,214 @@
 import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 
-type Message = { role: "user" | "assistant"; content: string };
+type Message = {
+  role: "user" | "assistant";
+  content: string;
+};
 
-// Change these two lines to use other images from the public/ folder
 const BOT_AVATAR = "/bot-avatar.svg";
 const USER_AVATAR = "/user-avatar.svg";
 
 function Avatar({ src, alt }: { src: string; alt: string }) {
+  const isBot = src === BOT_AVATAR;
+
   return (
     <Image
       src={src}
       alt={alt}
-      width={32}
-      height={32}
+      width={40}
+      height={40}
       unoptimized
-      className="h-8 w-8 shrink-0 rounded-full object-cover"
+      className={`shrink-0 rounded-full ${
+        isBot
+          ? "h-10 w-10 bg-green-50 object-contain p-1"
+          : "h-8 w-8 object-cover"
+      }`}
     />
+  );
+}
+
+// Safely format AI responses without injecting HTML.
+function FormattedMessage({ content }: { content: string }) {
+  return (
+    <div className="space-y-1.5 leading-relaxed">
+      {content.split("\n").map((line, index) => {
+        const trimmed = line.trim();
+
+        if (!trimmed) {
+          return <div key={index} className="h-1.5" />;
+        }
+
+        const isBullet = /^[-*]\s/.test(trimmed);
+
+        const text = isBullet ? trimmed.replace(/^[-*]\s/, "") : trimmed;
+
+        return (
+          <div key={index} className={isBullet ? "flex items-start gap-2" : ""}>
+            {isBullet && <span className="shrink-0 text-green-700">•</span>}
+
+            <span className="min-w-0 wrap-break-word">
+              {text.split(/(\*\*.*?\*\*)/g).map((part, i) =>
+                part.startsWith("**") &&
+                part.endsWith("**") &&
+                part.length > 4 ? (
+                  <strong key={i} className="font-semibold text-green-800">
+                    {part.slice(2, -2)}
+                  </strong>
+                ) : (
+                  <span key={i}>{part}</span>
+                ),
+              )}
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
 export default function ChatWidget() {
   const [messages, setMessages] = useState<Message[]>([
-    { role: "assistant", content: "Hi! Ask me about Deora products 🌿" },
+    {
+      role: "assistant",
+      content:
+        "Hello! 🌿 I'm Deo, your Deora shopping assistant.\n\nI can help you explore our herbal products, prices, ingredients, and availability.\n\nHow can I help you today?",
+    },
   ]);
+
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
 
-  // scroll to the newest message
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const sendingRef = useRef(false);
+
+  // Automatically scroll to the latest message.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    bottomRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
+  }, [messages, loading]);
 
   async function sendMessage() {
     const text = input.trim();
-    if (!text || loading) return;
+
+    if (!text || text.length > 500 || loading || sendingRef.current) {
+      return;
+    }
+
+    sendingRef.current = true;
 
     const newMessages: Message[] = [
       ...messages,
-      { role: "user", content: text },
+      {
+        role: "user",
+        content: text,
+      },
     ];
+
     setMessages(newMessages);
     setInput("");
     setLoading(true);
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 40_000);
+
+    const timer = setTimeout(() => {
+      controller.abort();
+    }, 40_000);
 
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: newMessages }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messages: newMessages.slice(-10),
+        }),
         signal: controller.signal,
       });
-      const data = await res.json();
 
       let reply: string;
+
       if (res.ok) {
-        reply = data.reply;
+        const data: unknown = await res.json();
+
+        if (
+          typeof data === "object" &&
+          data !== null &&
+          "reply" in data &&
+          typeof data.reply === "string" &&
+          data.reply.trim()
+        ) {
+          reply = data.reply;
+        } else {
+          reply = "Sorry, I couldn't generate a response. Please try again.";
+        }
       } else if (res.status === 429) {
-        reply = "You are sending messages too fast. Please wait a minute.";
+        reply =
+          "You're sending messages too quickly. Please wait a minute and try again.";
       } else if (res.status === 503) {
-        reply = "The assistant is busy right now. Please try again in a moment.";
+        reply = "I'm a little busy right now. Please try again in a moment.";
       } else {
         reply = "Sorry, something went wrong. Please try again.";
       }
 
-      setMessages([...newMessages, { role: "assistant", content: reply }]);
-    } catch {
       setMessages([
         ...newMessages,
-        { role: "assistant", content: "Network error. Please try again." },
+        {
+          role: "assistant",
+          content: reply,
+        },
+      ]);
+    } catch (error: unknown) {
+      const timedOut = error instanceof Error && error.name === "AbortError";
+
+      setMessages([
+        ...newMessages,
+        {
+          role: "assistant",
+          content: timedOut
+            ? "Sorry, my response is taking longer than expected. Please try again."
+            : "I couldn't connect right now. Please check your internet connection and try again.",
+        },
       ]);
     } finally {
       clearTimeout(timer);
+      sendingRef.current = false;
       setLoading(false);
     }
   }
 
   return (
-    <div className="mx-auto flex h-125 w-full max-w-md flex-col rounded-lg border bg-white shadow">
-      <div className="flex items-center gap-2 border-b px-4 py-3 font-semibold">
+    <div className="mx-auto flex h-125 w-full max-w-md flex-col overflow-hidden rounded-2xl border border-green-100 bg-white shadow-lg">
+      {/* Chat header */}
+      <div className="flex items-center gap-3 bg-green-800 px-4 py-4 text-white">
         <Avatar src={BOT_AVATAR} alt="Deo" />
-        Deo
+
+        <div className="min-w-0 flex-1">
+          <p className="text-base font-semibold">Deo</p>
+
+          <p className="text-xs text-green-100">
+            Your Deora Shopping Assistant
+          </p>
+        </div>
       </div>
 
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
-        {messages.map((m, i) => {
-          const isUser = m.role === "user";
+      {/* Chat messages */}
+      <div
+        role="log"
+        aria-label="Chat conversation"
+        aria-live="polite"
+        className="flex-1 space-y-4 overflow-y-auto bg-gray-50 px-3 py-4 sm:px-4"
+      >
+        {messages.map((message, index) => {
+          const isUser = message.role === "user";
+
           return (
             <div
-              key={i}
-              className={`flex items-end gap-2 ${
+              key={index}
+              className={`flex items-start gap-2 ${
                 isUser ? "flex-row-reverse" : "flex-row"
               }`}
             >
@@ -103,46 +218,99 @@ export default function ChatWidget() {
                 src={isUser ? USER_AVATAR : BOT_AVATAR}
                 alt={isUser ? "You" : "Deo"}
               />
+
               <div
-                className={`max-w-[75%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm ${
+                className={`min-w-0 max-w-[85%] rounded-2xl px-3.5 py-3 text-sm wrap-break-word ${
                   isUser
-                    ? "bg-green-600 text-white"
-                    : "bg-gray-100 text-gray-900"
+                    ? "rounded-tr-sm bg-green-700 text-white"
+                    : "rounded-tl-sm border border-gray-100 bg-white text-gray-800 shadow-sm"
                 }`}
               >
-                {m.content}
+                {isUser ? (
+                  <p className="whitespace-pre-wrap leading-relaxed">
+                    {message.content}
+                  </p>
+                ) : (
+                  <FormattedMessage content={message.content} />
+                )}
               </div>
             </div>
           );
         })}
 
+        {/* Loading indicator */}
         {loading && (
-          <div className="flex items-end gap-2">
+          <div className="flex items-center gap-2">
             <Avatar src={BOT_AVATAR} alt="Deo" />
-            <div className="rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-500">
-              Typing...
+
+            <div
+              role="status"
+              className="flex items-center gap-2 rounded-2xl border border-gray-100 bg-white px-4 py-3 shadow-sm"
+            >
+              <div aria-hidden="true" className="flex gap-1">
+                <span className="h-2 w-2 animate-bounce rounded-full bg-green-600 motion-reduce:animate-none" />
+
+                <span className="h-2 w-2 animate-bounce rounded-full bg-green-600 [animation-delay:150ms] motion-reduce:animate-none" />
+
+                <span className="h-2 w-2 animate-bounce rounded-full bg-green-600 [animation-delay:300ms] motion-reduce:animate-none" />
+              </div>
+
+              <span className="text-xs text-gray-500">Deo is thinking...</span>
             </div>
           </div>
         )}
+
         <div ref={bottomRef} />
       </div>
 
-      <div className="flex gap-2 border-t px-4 py-3">
-        <input
-          value={input}
-          maxLength={500}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-          placeholder="Ask about a product..."
-          className="flex-1 rounded border px-3 py-2 text-sm"
-        />
-        <button
-          onClick={sendMessage}
-          disabled={loading}
-          className="rounded bg-green-600 px-4 py-2 text-sm text-white disabled:opacity-50"
+      {/* Message input */}
+      <div className="border-t border-gray-100 bg-white px-3 py-3 sm:px-4">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void sendMessage();
+          }}
+          className="flex items-center gap-2"
         >
-          Send
-        </button>
+          <input
+            type="text"
+            value={input}
+            maxLength={500}
+            aria-label="Ask Deo about a product"
+            onChange={(event) => {
+              setInput(event.target.value);
+            }}
+            placeholder="Ask about a product..."
+            className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm text-gray-900 outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-100"
+          />
+
+          <button
+            type="submit"
+            disabled={loading || !input.trim()}
+            aria-label="Send message"
+            className="flex shrink-0 items-center justify-center rounded-xl bg-green-700 px-4 py-3 text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m22 2-7 20-4-9-9-4Z" />
+              <path d="M22 2 11 13" />
+            </svg>
+          </button>
+        </form>
+
+        <p className="mt-2 text-center text-[10px] leading-relaxed text-gray-500">
+          AI-generated product information. Not medical advice.
+        </p>
       </div>
     </div>
   );

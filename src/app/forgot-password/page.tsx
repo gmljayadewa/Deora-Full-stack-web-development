@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import PasswordInput from "@/components/PasswordInput";
 
-export default function ForgotPasswordPage() {
-  // null = URL eka kiyawala nae. '' = token nae (email form). 'abc..' = token thiyenawa (aluth password form)
-  const [token, setToken] = useState<string | null>(null);
-
+function ForgotPasswordContent() {
+  const searchParams = useSearchParams();
+  const token = searchParams.get("token") ?? "";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -15,10 +15,6 @@ export default function ForgotPasswordPage() {
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    setToken(new URLSearchParams(window.location.search).get("token") ?? "");
-  }, []);
 
   // Email eka dala "Send reset link"
   const requestLink = async (e: FormEvent) => {
@@ -74,11 +70,8 @@ export default function ForgotPasswordPage() {
   // Link eka expire unama aye email form ekata yanna
   const backToEmailForm = () => {
     window.history.replaceState(null, "", "/forgot-password");
-    setToken("");
     setError("");
   };
-
-  if (token === null) return null;
 
   const title = { color: "var(--color-ink)" };
   const muted = { color: "var(--color-muted)" };
@@ -226,5 +219,13 @@ export default function ForgotPasswordPage() {
         </Link>
       </p>
     </div>
+  );
+}
+
+export default function ForgotPasswordPage() {
+  return (
+    <Suspense fallback={<p>Loading...</p>}>
+      <ForgotPasswordContent />
+    </Suspense>
   );
 }

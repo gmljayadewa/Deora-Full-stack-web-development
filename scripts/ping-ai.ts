@@ -20,14 +20,32 @@ async function timeIt(label: string, system: string) {
         { role: "user", content: "What is the price of Moringa Capsules?" },
       ],
     });
-    console.log(label, ((Date.now() - start) / 1000).toFixed(1) + "s", "→", r.choices[0].message.content?.slice(0, 80));
-  } catch (e: any) {
-    console.log(label, ((Date.now() - start) / 1000).toFixed(1) + "s", "ERROR", e?.status, e?.message?.slice(0, 120));
+    console.log(
+      label,
+      ((Date.now() - start) / 1000).toFixed(1) + "s",
+      "→",
+      r.choices[0].message.content?.slice(0, 80),
+    );
+  } catch (error: unknown) {
+    const e =
+      error instanceof OpenAI.APIError
+        ? error
+        : {
+            status: undefined,
+            message: error instanceof Error ? error.message : String(error),
+          };
+    console.log(
+      label,
+      ((Date.now() - start) / 1000).toFixed(1) + "s",
+      "ERROR",
+      e?.status,
+      e?.message?.slice(0, 120),
+    );
   }
 }
 
 async function main() {
   await timeIt("SMALL prompt:", "You are a shop assistant. Be short.");
-  await timeIt("FULL prompt: ", buildSystemPrompt());
+  await timeIt("FULL prompt: ", await buildSystemPrompt());
 }
 main();

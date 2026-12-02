@@ -61,3 +61,20 @@ Typical status codes include `200`, `201`, `400`, `401`, `403`, `404`, `409` and
 ## Source of truth
 
 This reference intentionally avoids inventing example payload fields or routes. For precise schemas, inspect `src/app/api/**/route.ts`, `src/lib/require-admin.ts` and `prisma/schema.prisma`.
+
+## December 2026 API Additions
+
+| Endpoint | Methods | Purpose |
+| --- | --- | --- |
+| /api/orders/[orderId]/slip | GET, POST, PATCH | Protected bank slip access, submission and admin verification |
+| /api/reviews | POST | Customer product review submission |
+| /api/admin/reviews | PATCH | Admin review moderation |
+| /api/notification/process | GET | Authorized email queue processing |
+
+Order creation uses an idempotency key and transactional inventory updates. Checkout requires authenticated customer identity.
+
+COD supports delivery failure, returning and returned states. Bank transfer verification requires administrator approval.
+
+The notification processor requires bearer-token authorization. Card payment initiation remains disabled for this release.
+
+Refer to route handlers for exact payloads, authorization rules and response contracts.
