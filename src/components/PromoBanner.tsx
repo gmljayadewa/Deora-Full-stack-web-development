@@ -1,3 +1,4 @@
+import {promotion} from "@/lib/promotions";
 import { prisma } from "@/lib/prisma";
 import Link from 'next/link';
 import Image from 'next/image';
@@ -6,6 +7,7 @@ import { ArrowRight } from 'lucide-react';
 export default async function PromoBanner() {
   const product = await prisma.product.findFirst({where:{name:"Lotus Tea",isActive:true}});
   if (!product) return null;
+  const copy=await promotion("lotus");
   return (
     <section className="mx-auto max-w-6xl px-6 pb-14">
       <div
@@ -20,16 +22,15 @@ export default async function PromoBanner() {
             Best Seller
           </span>
           <h2 className="mt-4 font-display text-2xl font-bold leading-tight sm:text-3xl" style={{ color: 'var(--color-brand-dark)' }}>
-            Nature&apos;s Comfort
-            <br />
-            for Your Health.
+            {copy.title}
           </h2>
           <p className="mt-3 max-w-sm text-sm" style={{ color: 'var(--color-muted)' }}>
-            Boost your immunity every day with our best-selling herbal teas.
+            {copy.description}
           </p>
           <p className="mt-4 text-xl font-bold" style={{ color: 'var(--color-ink)' }}>
             Rs. {Number(product.price).toLocaleString("en-LK", {minimumFractionDigits:2,maximumFractionDigits:2})}
           </p>
+          <p className="mt-2 text-xs">{copy.conditions}</p>
           <Link
             href={`/products/${product.id}`}
             className="mt-4 inline-flex items-center gap-2 rounded-md px-6 py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5"

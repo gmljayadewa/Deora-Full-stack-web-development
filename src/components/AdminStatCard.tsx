@@ -1,0 +1,3 @@
+import type {ReactNode} from "react";
+export const adminColors = ["bg-[#BFE5CE] text-[#20583B]", "bg-[#D6E9AD] text-[#456322]", "bg-[#FFE0A3] text-[#80540F]", "bg-[#FBE0EB] text-[#873654]", "bg-[#DCD7F3] text-[#594780]", "bg-[#FBE0DC] text-[#913D35]", "bg-[#BFDDEC] text-[#28566D]", "bg-[#B9E4DA] text-[#246357]"];
+export default function AdminStatCard({title,value,tone=0,icon}:{title:string;value:ReactNode;tone?:number;icon?:ReactNode}){return <article className={`rounded-2xl p-5 ${adminColors[tone]} shadow-sm`}><div className="flex items-center justify-between gap-2"><p className="text-sm font-medium">{title}</p>{icon}</div><p className="mt-2 text-2xl font-bold break-words">{value}</p></article>}

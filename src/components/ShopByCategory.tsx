@@ -10,10 +10,11 @@ type Category = {
 };
 
 const CATEGORIES: Category[] = [
-  { slug: 'herbal-capsules', label: 'Herbal Capsules', image: '/images/category/category-wellness.png', category: 'Capsules' },
-  { slug: 'herbal-tea-bags', label: 'Herbal Tea Bags', image: '/images/category/category-herbal-tea.png', category: 'Tea' },
-  { slug: 'nutrition-products', label: 'Nutrition Products', image: '/images/category/category-nutrition.png', category: 'Nutrition' },
-  { slug: 'spices', label: 'Spices', image: '/images/category/category-kitchen.png', category: 'Spices' },
+  { slug: 'herbal-capsules', label: 'Capsules', image: '/images/category/category-wellness.png', category: 'Capsules' },
+  { slug: 'herbal-tea-bags', label: 'Tea', image: '/images/category/category-herbal-tea.png', category: 'Tea' },
+  { slug: 'nutrition-products', label: 'Nutrition', image: '/images/category/category-nutrition.png', category: 'Nutrition' },
+  { slug: 'kitchen-essentials', label: 'Kitchen Essentials', image: '/images/category/category-kitchen.png', category: 'Kitchen Essentials' },
+  { slug: 'other', label: 'Others', image: '/images/category/category-other.jpg', category: 'Others' },
 ];
 
 export default function ShopByCategory() {
@@ -32,7 +33,7 @@ export default function ShopByCategory() {
         </Link>
       </div>
 
-      <div className="mt-8 grid grid-cols-2 gap-5 sm:grid-cols-4">
+      <div className="mt-8 grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-5">
         {CATEGORIES.map((cat) => (
           <Link
             key={cat.slug}
@@ -40,7 +41,7 @@ export default function ShopByCategory() {
             className="group block"
           >
             <div className="relative aspect-square w-full overflow-hidden rounded-lg" style={{ background: 'var(--color-surface)' }}>
-              <Image src={cat.image} alt={cat.label} fill sizes="(max-width: 640px) 50vw, 25vw" className="object-cover" />
+              <Image src={cat.image} alt={cat.label} fill sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw" className="object-cover" />
             </div>
             <div className="mt-3 flex items-center justify-between">
               <span className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>

@@ -1,5 +1,7 @@
 "use client";
 
+import AdminStatCard from "@/components/AdminStatCard";
+import AdminPageHeader from "@/components/AdminPageHeader";
 import { useCallback, useEffect, useState } from "react";
 
 type ContentType = "BLOG" | "VLOG";
@@ -408,19 +410,9 @@ export default function AdminBlogPage() {
     "rounded-lg border px-3 py-2 text-sm font-semibold transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60";
 
   return (
-    <main className="min-h-screen bg-gray-50 px-4 py-8 text-gray-900 sm:px-8">
+    <main className="min-h-screen bg-[#F7F8F2] px-4 py-8 text-gray-900 sm:px-8">
       <div className="mx-auto max-w-6xl">
-        <header className="mb-8">
-          <p className="text-sm font-bold uppercase tracking-widest text-green-800">
-            DEORA ADMIN
-          </p>
-          <h1 className="mt-2 text-3xl font-bold sm:text-4xl">
-            Blog &amp; Vlogs
-          </h1>
-          <p className="mt-3 text-gray-600">
-            Create articles, add cover images, manage posts and publish content.
-          </p>
-        </header>
+        <AdminPageHeader title="Blog Management" description="Create articles, manage posts and publish content."></AdminPageHeader><section className="mb-6 grid gap-4 sm:grid-cols-3"><AdminStatCard title="Total Posts" value={posts.length} tone={4}/><AdminStatCard title="Published" value={posts.filter(p=>p.published).length} tone={0}/><AdminStatCard title="Drafts" value={posts.filter(p=>!p.published).length} tone={2}/></section>
 
         {error && (
           <div
@@ -440,7 +432,7 @@ export default function AdminBlogPage() {
           </div>
         )}
 
-        <section className="mb-10 rounded-2xl border bg-white p-5 shadow-sm sm:p-8">
+        <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-8">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-2xl font-bold">
@@ -571,7 +563,7 @@ export default function AdminBlogPage() {
               {form.image.trim() && (
                 <div className="mt-4">
                   <p className="mb-2 text-sm font-semibold">Image Preview</p>
-                  <div className="overflow-hidden rounded-xl border bg-white">
+                  <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={form.image.trim()}
@@ -634,7 +626,7 @@ export default function AdminBlogPage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-lg bg-green-800 px-6 py-3 font-semibold text-white hover:bg-green-900 disabled:opacity-60"
+                className="bg-green-800 font-semibold text-white hover:bg-green-900 disabled:opacity-60 inline-flex w-fit max-w-full min-h-11 sm:min-h-10 items-center justify-center rounded-lg px-4 py-2 text-sm"
               >
                 {saving
                   ? "Saving..."
@@ -646,7 +638,7 @@ export default function AdminBlogPage() {
               <button
                 type="button"
                 onClick={resetForm}
-                className="rounded-lg border px-6 py-3 font-semibold hover:bg-gray-100"
+                className="border font-semibold hover:bg-gray-100 inline-flex w-fit max-w-full min-h-11 sm:min-h-10 items-center justify-center rounded-lg px-4 py-2 text-sm"
               >
                 Clear Form
               </button>
@@ -654,7 +646,7 @@ export default function AdminBlogPage() {
           </form>
         </section>
 
-        <section className="rounded-2xl border bg-white p-5 shadow-sm sm:p-8">
+        <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-8">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-2xl font-bold">All Posts</h2>

@@ -102,12 +102,12 @@ const customerLinks: FooterLink[] = [
 const categoryLinks: FooterLink[] = [
   {
     label: "Herbal Capsules",
-    href: "/shop?category=Wellness",
+    href: "/shop?category=Capsules",
     enabled: true,
   },
   {
     label: "Herbal Tea Bags",
-    href: "/shop?category=Herbal%20Tea",
+    href: "/shop?category=Tea",
     enabled: true,
   },
   {
@@ -116,8 +116,13 @@ const categoryLinks: FooterLink[] = [
     enabled: true,
   },
   {
-    label: "Spices",
+    label: "Kitchen Essentials",
     href: "/shop?category=Kitchen%20Essentials",
+    enabled: true,
+  },
+  {
+    label: "Others",
+    href: "/shop?category=Others",
     enabled: true,
   },
   {
@@ -274,10 +279,10 @@ export default function Footer() {
                 <FaRegEnvelope className="mt-1 shrink-0" aria-hidden="true" />
 
                 <a
-                  href="mailto:info@deora.com"
+                  href="mailto:hello.deoradryfoods@gmail.com"
                   className={`min-w-0 break-all ${linkClass}`}
                 >
-                  info@deora.com
+                  hello.deoradryfoods@gmail.com
                 </a>
               </li>
 

@@ -16,6 +16,10 @@ function toProduct(p: DbProduct): Product {
     image: p.image ?? undefined,
     images: p.image ? [p.image] : [],
     description: p.description ?? undefined,
+    ingredients: p.ingredients,
+    usage: p.usage,
+    safetyInformation: p.safetyInformation ?? undefined,
+    storageInstructions: p.storageInstructions ?? undefined,
   };
 }
 
@@ -47,19 +51,32 @@ export async function getProductByIdFromDb(
 export async function getRelatedProducts(
   id: string,
   limit = 4,
+  category?: string,
 ): Promise<Product[]> {
-  const rows = await withDbReadRetry(() =>
+  if (limit <= 0) return [];
+  const sameCategory = category ? await withDbReadRetry(() =>
+    prisma.product.findMany({
+      where: { isActive: true, id: { not: id }, category: { name: category } },
+      include: { category: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      take: limit,
+    }),
+  ) : [];
+  if (sameCategory.length >= limit) return sameCategory.map(toProduct);
+
+  const remaining = await withDbReadRetry(() =>
     prisma.product.findMany({
       where: {
         isActive: true,
-        id: { not: id },
+        id: { notIn: [id, ...sameCategory.map(product => product.id)] },
       },
       include: { category: true },
-      take: limit,
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      take: limit - sameCategory.length,
     }),
   );
 
-  return rows.map(toProduct);
+  return [...sameCategory, ...remaining].map(toProduct);
 }
 
 export async function getCategoryNames(): Promise<string[]> {

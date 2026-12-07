@@ -29,10 +29,11 @@ const STEPS = [
 ];
 
 const RANGES = [
-  { label: 'Herbal Capsules', category: 'Capsules', image: '/images/category/category-wellness.png' },
-  { label: 'Herbal Tea', category: 'Tea', image: '/images/category/category-herbal-tea.png' },
+  { label: 'Capsules', category: 'Capsules', image: '/images/category/category-wellness.png' },
+  { label: 'Tea', category: 'Tea', image: '/images/category/category-herbal-tea.png' },
   { label: 'Nutrition', category: 'Nutrition', image: '/images/category/category-nutrition.png' },
-  { label: 'Spices', category: 'Spices', image: '/images/category/category-kitchen.png' },
+  { label: 'Kitchen Essentials', category: 'Kitchen Essentials', image: '/images/category/category-kitchen.png' },
+  { label: 'Others', category: 'Others', image: '/images/category/category-other.jpg' },
 ];
 
 // ===== EDIT THIS BLOCK WITH REAL DEORA DETAILS =====
@@ -273,7 +274,7 @@ export default function AboutPage() {
           <h2 className="text-center font-display text-2xl font-bold sm:text-3xl" style={{ color: 'var(--color-ink)' }}>
             What We Make
           </h2>
-          <div className="mt-10 grid grid-cols-2 gap-5 lg:grid-cols-4">
+          <div className="mt-10 grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-5">
             {RANGES.map((r) => (
               <Link
                 key={r.category}
@@ -284,7 +285,7 @@ export default function AboutPage() {
                   src={r.image}
                   alt={r.label}
                   fill
-                  sizes="(max-width: 1024px) 50vw, 25vw"
+                  sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
                   className="object-cover transition-transform duration-300 group-hover:scale-105"
                 />
                 <div

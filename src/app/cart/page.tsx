@@ -55,12 +55,12 @@ export default function CartPage() {
           {items.map(({ product, quantity }) => (
             <div
               key={product.id}
-              className="flex flex-wrap items-center gap-4 rounded-lg border p-4 sm:flex-nowrap"
+              className="flex flex-wrap items-center gap-4 rounded-lg border p-4 sm:flex-nowrap max-[450px]:relative max-[450px]:grid max-[450px]:grid-cols-4 max-[450px]:gap-3 max-[450px]:p-3"
               style={{ borderColor: 'var(--color-line)' }}
             >
               {/* Image */}
               <div
-                className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md"
+                className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md max-[450px]:col-start-1 max-[450px]:row-start-1 max-[450px]:aspect-square max-[450px]:h-auto max-[450px]:w-full max-[450px]:max-w-20"
                 style={{ background: 'var(--color-surface)' }}
               >
                 {product.image ? (
@@ -81,10 +81,10 @@ export default function CartPage() {
               </div>
 
               {/* Name + price */}
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 max-[450px]:col-span-3 max-[450px]:col-start-2 max-[450px]:row-start-1 max-[450px]:pr-9">
                 <Link
                   href={`/products/${product.id}`}
-                  className="line-clamp-2 text-sm font-medium"
+                  className="line-clamp-2 text-sm font-medium max-[450px]:line-clamp-none max-[450px]:break-words"
                   style={{ color: 'var(--color-ink)' }}
                 >
                   {product.name}
@@ -96,7 +96,7 @@ export default function CartPage() {
 
               {/* Quantity controls */}
               <div
-                className="flex items-center overflow-hidden rounded-md border"
+                className="flex items-center overflow-hidden rounded-md border max-[450px]:col-span-2 max-[450px]:col-start-1 max-[450px]:row-start-2 max-[450px]:w-fit max-[450px]:max-w-full"
                 style={{ borderColor: 'var(--color-line)' }}
               >
                 <button
@@ -125,7 +125,7 @@ export default function CartPage() {
 
               {/* Line total */}
               <p
-                className="w-28 text-right text-sm font-semibold"
+                className="w-28 text-right text-sm font-semibold max-[450px]:col-span-2 max-[450px]:col-start-3 max-[450px]:row-start-2 max-[450px]:w-auto max-[450px]:min-w-0 max-[450px]:break-words"
                 style={{ color: 'var(--color-ink)' }}
               >
                 {formatPrice(product.price * quantity)}
@@ -134,6 +134,7 @@ export default function CartPage() {
               {/* Remove button */}
               <button
                 aria-label="Remove item"
+                className="max-[450px]:absolute max-[450px]:right-2 max-[450px]:top-2 max-[450px]:flex max-[450px]:h-9 max-[450px]:w-9 max-[450px]:items-center max-[450px]:justify-center max-[450px]:rounded-md"
                 onClick={() => removeItem(product.id)}
                 style={{ color: 'var(--color-muted)' }}
               >

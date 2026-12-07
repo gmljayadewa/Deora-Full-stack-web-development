@@ -1,3 +1,5 @@
+import WebsiteReviewForm from "@/components/WebsiteReviewForm";
+import {promotion} from "@/lib/promotions";
 import { publicReviews } from "@/lib/reviews";
 import Link from 'next/link';
 import Image from 'next/image';
@@ -11,13 +13,14 @@ const REASONS = [
 ];
 
 export default async function WhyChooseDeora() {
-  const reviews = await publicReviews(undefined, 3);
+  const offer=await promotion("bundle");
+  const reviews = await publicReviews();
   return (
     <section className="mx-auto max-w-6xl px-6 pb-14">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_1fr_1.4fr]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_1fr_1.4fr]">
         {/* Special offer banner */}
         <div
-          className="relative flex flex-col justify-between overflow-hidden rounded-2xl p-6"
+          className="relative flex min-h-[320px] flex-col justify-between overflow-hidden rounded-2xl p-6"
           style={{ background: 'var(--color-brand-dark)' }}
         >
           <div className="absolute inset-0 opacity-30">
@@ -30,7 +33,7 @@ export default async function WhyChooseDeora() {
             >
               Special Offer
             </span>
-            <p className="mt-3 text-lg font-bold text-white">Wellness Bundle — Coming Soon</p>
+            <p className="mt-3 text-lg font-bold text-white">{offer.title}</p><p className="mt-2 text-sm text-white">{offer.description}</p>
           </div>
           <Link
             href="/offers/wellness-bundle"
@@ -68,19 +71,20 @@ export default async function WhyChooseDeora() {
           <h3 className="font-display text-lg font-bold" style={{ color: 'var(--color-ink)' }}>
             What Our Customers Say
           </h3>
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-1">
+          <div className="mt-4 grid max-h-72 grid-cols-1 gap-3 overflow-y-auto overscroll-contain pr-2">
             {reviews.length === 0 && <p>No customer reviews yet.</p>}
             {reviews.map((t) => (
               <TestimonialCard key={t.id} {...t} />
             ))}
           </div>
+          <WebsiteReviewForm />
         </div>
       </div>
     </section>
   );
 }
 
-function TestimonialCard({ quote, name, rating }: { quote: string; name: string; rating: number }) {
+function TestimonialCard({ quote, name, rating, product, verified }: { quote: string; name: string; rating: number; product: string; verified: boolean }) {
   return (
     <div className="rounded-lg border p-4" style={{ borderColor: 'var(--color-line)' }}>
       <Quote size={18} style={{ color: 'var(--color-secondary)' }} />
@@ -90,6 +94,7 @@ function TestimonialCard({ quote, name, rating }: { quote: string; name: string;
       <p className="mt-3 text-sm font-semibold" style={{ color: 'var(--color-brand)' }}>
         — {name}
       </p>
+      <p className="mt-1 text-xs text-gray-600">{product}{verified?" · Verified Purchase":""}</p>
       <p className="mt-1 text-xs" style={{ color: 'var(--color-secondary)' }}>
         {'★'.repeat(rating)}
       </p>

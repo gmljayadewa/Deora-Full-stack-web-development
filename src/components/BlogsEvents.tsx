@@ -1,9 +1,9 @@
 import Image from "next/image";
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { BLOG_POSTS } from '../lib/blog-posts';
+import { publicPosts } from "@/lib/public-blog";
 
-function formatDate(date: string): string {
+function formatDate(date: Date): string {
   return new Date(date).toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'long',
@@ -12,8 +12,8 @@ function formatDate(date: string): string {
   });
 }
 
-export default function BlogsSection() {
-  const posts = BLOG_POSTS.slice(0, 3);
+export default async function BlogsSection() {
+  const posts = await publicPosts(3);
 
   return (
     <section className="mx-auto max-w-6xl px-6 py-14">
@@ -46,7 +46,7 @@ export default function BlogsSection() {
                 <Image
                   src={post.image}
                   alt={post.title}
-                  fill sizes="(max-width: 640px) 100vw, 33vw" className="object-contain p-4"
+                  unoptimized fill sizes="(max-width: 640px) 100vw, 33vw" className="object-contain p-4"
                 />
               )}
             </div>

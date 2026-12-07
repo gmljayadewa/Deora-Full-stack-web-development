@@ -1,5 +1,6 @@
 'use client';
 
+import FeedbackPopup from "@/components/FeedbackPopup";
 import { useState } from 'react';
 import { MessageCircle, Mail } from 'lucide-react';
 
@@ -7,15 +8,15 @@ const inputClass = 'w-full rounded-md border px-4 py-2.5 text-sm outline-none';
 
 export default function ContactForm({
   whatsapp,
-  email,
 }: {
   whatsapp: string;
-  email: string;
 }) {
   const [name, setName] = useState('');
   const [replyTo, setReplyTo] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [busy,setBusy]=useState(false);
+  const [success,setSuccess]=useState(false);
 
   const buildText = () =>
     `Hello Deora, my name is ${name.trim()}.\n\n${message.trim()}` +
@@ -39,18 +40,19 @@ export default function ContactForm({
     );
   };
 
-  const sendEmail = () => {
-    if (!validate()) return;
-    window.location.href =
-      `mailto:${email}?subject=${encodeURIComponent(`Message from ${name.trim()}`)}` +
-      `&body=${encodeURIComponent(buildText())}`;
+  const sendEmail = async () => {
+    if (!validate() || busy) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo.trim())) {setError("Please enter a valid email address.");return;}
+    if (message.trim().length < 10) {setError("Your message must contain at least 10 characters.");return;}
+    setBusy(true);try{const r=await fetch("/api/contact",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,email:replyTo,message})});setError((await r.json()).message);if(r.ok){setError("");setSuccess(true);setName("");setReplyTo("");setMessage("");}}catch{setError("Please try again.");}finally{setBusy(false);}
   };
 
   return (
     <div
-      className="rounded-2xl border p-6 sm:p-8"
+      id="contact-form" className="scroll-mt-56 rounded-2xl border p-6 sm:p-8"
       style={{ borderColor: 'var(--color-line)', background: 'white' }}
     >
+      {success && <FeedbackPopup title="Message Received!" message="Thank you for contacting Deora. Your message has been queued for delivery." onClose={()=>setSuccess(false)}/>}
       <h2 className="font-display text-xl font-bold" style={{ color: 'var(--color-ink)' }}>
         Send us a message
       </h2>
@@ -75,7 +77,7 @@ export default function ContactForm({
 
         <div>
           <label htmlFor="c-email" className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
-            Your email <span style={{ color: 'var(--color-muted)' }}>(optional)</span>
+            Your email <span style={{ color: 'var(--color-muted)' }}>(required for email)</span>
           </label>
           <input
             id="c-email"
@@ -111,7 +113,7 @@ export default function ContactForm({
           <button
             type="button"
             onClick={sendWhatsApp}
-            className="flex flex-1 items-center justify-center gap-2 rounded-md py-3 text-sm font-medium text-white transition-transform hover:-translate-y-0.5"
+            className="items-center justify-center gap-2 font-medium text-white transition-transform hover:-translate-y-0.5 inline-flex w-fit max-w-full min-h-11 sm:min-h-10 rounded-lg px-4 py-2 text-sm max-[450px]:w-[200px]"
             style={{ background: 'var(--color-brand-dark)' }}
           >
             <MessageCircle size={16} />
@@ -119,17 +121,17 @@ export default function ContactForm({
           </button>
           <button
             type="button"
-            onClick={sendEmail}
-            className="flex flex-1 items-center justify-center gap-2 rounded-md border py-3 text-sm font-medium transition-transform hover:-translate-y-0.5"
+            onClick={sendEmail} disabled={busy}
+            className="items-center justify-center gap-2 border font-medium transition-transform hover:-translate-y-0.5 inline-flex w-fit max-w-full min-h-11 sm:min-h-10 rounded-lg px-4 py-2 text-sm max-[450px]:w-[200px]"
             style={{ borderColor: 'var(--color-brand-dark)', color: 'var(--color-brand-dark)' }}
           >
             <Mail size={16} />
-            Send by Email
+            {busy ? "Sending..." : "Send by Email"}
           </button>
         </div>
 
         <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
-          Your message opens in WhatsApp or your email app. We do not store it on this website.
+          Email messages are queued for delivery to our support team. WhatsApp opens separately.
         </p>
       </div>
     </div>

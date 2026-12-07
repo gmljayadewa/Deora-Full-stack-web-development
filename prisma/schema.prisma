@@ -13,6 +13,8 @@ datasource db {
 // ==============================
 
 model User {
+  openProductReviews OpenProductReview[]
+  unifiedReviews UnifiedReview[]
   id        String   @id @default(cuid())
   name      String
   email     String   @unique
@@ -80,16 +82,24 @@ model Category {
 // ==============================
 
 model Product {
+  openProductReviews OpenProductReview[]
+  unifiedReviews UnifiedReview[]
+  translationCache ProductTranslationCache[]
   id          String   @id @default(cuid())
+  sku         String?  @unique
   categoryId  String
 
   name        String
   description String?
   ingredients String
   usage       String
+  safetyInformation String?
+  storageInstructions String?
+  detailTranslations Json?
   price       Decimal  @db.Decimal(10, 2)
   image       String?
   isActive    Boolean  @default(true)
+  weightGrams Int?
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -151,6 +161,14 @@ model Order {
   totalAmount     Decimal       @db.Decimal(10, 2)
   status          OrderStatus   @default(PENDING)
   shippingAddress String
+  shippingDistrict String?
+  shippingMethod String?
+  shippingFee Decimal? @db.Decimal(10, 2)
+  shippingWeightGrams Int?
+  courierName String?
+  trackingNumber String?
+  trackingUrl String?
+  estimatedDelivery DateTime?
   customerName    String?
   phone           String?
   note            String?
@@ -188,6 +206,7 @@ model OrderItem {
   product   Product  @relation(fields: [productId], references: [id])
 
   review Review?
+  unifiedReviews UnifiedReview[]
 
   @@index([orderId])
   @@index([productId])
@@ -312,6 +331,7 @@ enum ReviewStatus {
   PENDING
   APPROVED
   REJECTED
+  WITHDRAWN
 }
 
 model BankSlip {
@@ -348,4 +368,107 @@ model EmailJob {
   leaseUntil DateTime?
   @@index([sentAt, nextAt])
   @@map("email_jobs")
+}
+
+model WebsiteReview {
+ id String @id @default(cuid())
+ name String
+ rating Int
+ comment String
+ status ReviewStatus @default(PENDING)
+ createdAt DateTime @default(now())
+ @@index([status, createdAt])
+ @@map("website_reviews")
+}
+model NewsletterSubscriber {
+ email String @id
+ unsubscribedAt DateTime?
+ consentAt DateTime @default(now())
+ createdAt DateTime @default(now())
+ @@map("newsletter_subscribers")
+}
+model StorePromotion {
+ id String @id
+ title String
+ description String
+ conditions String
+ @@map("store_promotions")
+}
+
+model ShippingRate {
+  district String
+  method String
+  maxGrams Int
+  fee Int
+  packagingGrams Int
+  cod Boolean @default(false)
+  enabled Boolean @default(false)
+  @@id([district, method, maxGrams])
+  @@map("shipping_rates")
+}
+
+model OpenProductReview {
+ id String @id @default(cuid())
+ productId String
+ product Product @relation(fields:[productId],references:[id],onDelete:Cascade)
+ userId String?
+ user User? @relation(fields:[userId],references:[id],onDelete:SetNull)
+ name String
+ rating Int
+ comment String
+ verified Boolean @default(false)
+ fingerprint String? @unique
+ status ReviewStatus @default(APPROVED)
+ createdAt DateTime @default(now())
+ @@unique([userId,productId])
+ @@index([productId,status,createdAt])
+ @@map("open_product_reviews")
+}
+
+model UnifiedReview {
+ id String @id @default(cuid())
+ type String
+ userId String?
+ user User? @relation(fields:[userId],references:[id],onDelete:SetNull)
+ productId String?
+ product Product? @relation(fields:[productId],references:[id],onDelete:Cascade)
+ orderItemId String?
+ orderItem OrderItem? @relation(fields:[orderItemId],references:[id],onDelete:SetNull)
+ name String
+ rating Int
+ comment String
+ verified Boolean @default(false)
+ fingerprint String? @unique
+ ownerKey String? @unique
+ status ReviewStatus @default(PENDING)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@index([type,status,createdAt])
+ @@index([userId,productId])
+ @@map("unified_reviews")
+}
+
+
+// Persistent counters for database-generated product SKUs.
+model ProductSkuCounter {
+  prefix    String @id
+  lastValue BigInt
+
+  @@map("product_sku_counters")
+}
+
+
+// Google machine translations, cached per product, language and section.
+model ProductTranslationCache {
+  productId String
+  language String
+  field String
+  sourceHash String
+  translatedText String?
+  leaseToken String?
+  leaseUntil DateTime
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, language, field])
+  @@map("product_translation_cache")
 }

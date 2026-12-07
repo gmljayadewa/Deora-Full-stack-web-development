@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import { prisma } from "@/lib/prisma";
+import { withDbReadRetry } from "./db-resilience";
 
 type AuthFailure = {
   error: string;
@@ -54,14 +55,18 @@ export async function requireAuth(): Promise<AuthResult> {
       };
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.id },
-      select: {
-        id: true,
-        role: true,
-        sessionVersion: true,
-      },
-    });
+    const userId = decoded.id;
+
+    const user = await withDbReadRetry(() =>
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          role: true,
+          sessionVersion: true,
+        },
+      }),
+    );
 
     if (!user) {
       return {

@@ -1,17 +1,21 @@
 "use client";
 
+import AdminStatCard from "@/components/AdminStatCard";
+import ReportExport from "@/components/ReportExport";
+import AdminPageHeader from "@/components/AdminPageHeader";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { MAX_MANUAL_STOCK, isLowStock, isValidManualStock } from "@/lib/stock-policy";
 
 type InventoryProduct = {
   id: string;
   name: string;
+  sku?: string | null;
   image: string | null;
   isActive: boolean;
   category: { name: string } | null;
   stock: number;
 };
 
-const LOW_STOCK_LIMIT = 5;
 
 export default function AdminInventoryPage() {
   const [products, setProducts] = useState<InventoryProduct[]>([]);
@@ -65,12 +69,13 @@ export default function AdminInventoryPage() {
 
     return products.filter((product) => {
       const matchesSearch =
+        (product.sku ?? "").toLowerCase().includes(query) ||
         product.name.toLowerCase().includes(query) ||
         (product.category?.name ?? "").toLowerCase().includes(query);
 
       const matchesFilter =
         filter === "ALL" ||
-        (filter === "LOW" && product.stock <= LOW_STOCK_LIMIT) ||
+        (filter === "LOW" && isLowStock(product.stock)) ||
         (filter === "OUT" && product.stock === 0) ||
         (filter === "INACTIVE" && !product.isActive);
 
@@ -79,7 +84,7 @@ export default function AdminInventoryPage() {
   }, [products, search, filter]);
 
   const lowStockCount = products.filter(
-    (product) => product.stock > 0 && product.stock <= LOW_STOCK_LIMIT,
+    (product) => isLowStock(product.stock),
   ).length;
 
   const outOfStockCount = products.filter(
@@ -94,9 +99,7 @@ export default function AdminInventoryPage() {
 
     if (
       quantities[productId]?.trim() === "" ||
-      !Number.isSafeInteger(quantity) ||
-      quantity < 0 ||
-      quantity > 1_000_000
+      !isValidManualStock(quantity)
     ) {
       setError("Enter a whole stock quantity from 0 to 1,000,000.");
       return;
@@ -128,7 +131,7 @@ export default function AdminInventoryPage() {
         ),
       );
 
-      setNotice("Stock updated successfully.");
+      setNotice(quantity === 0 ? "Stock updated: out of stock." : isLowStock(quantity) ? "Stock updated: low stock, please restock." : "Stock updated successfully.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update stock.");
     } finally {
@@ -137,56 +140,19 @@ export default function AdminInventoryPage() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 p-4 text-gray-900 sm:p-6 lg:p-8">
+    <main className="min-h-screen bg-[#F7F8F2] p-4 text-gray-900 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <a
-              href="/admin"
-              className="text-sm font-medium text-green-800 hover:underline"
-            >
-              ← Back to Dashboard
-            </a>
-
-            <h1 className="mt-3 text-3xl font-bold">Inventory Management</h1>
-
-            <p className="mt-2 text-sm text-gray-600">
-              View product stock and update available quantities.
-            </p>
-          </div>
-
-          <button
+        <AdminPageHeader title="Inventory Management" description="Enter actual stock. Typical stock is 5–30; larger quantities are allowed. Below 5 requires attention."><button
             type="button"
             onClick={() => void loadInventory()}
             disabled={loading}
-            className="rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50"
+            className="border border-gray-300 bg-white font-semibold hover:bg-gray-100 disabled:opacity-50 inline-flex w-fit max-w-full min-h-11 sm:min-h-10 items-center justify-center rounded-lg px-4 py-2 text-sm"
           >
             Refresh Inventory
-          </button>
-        </header>
+          </button></AdminPageHeader>
+        <ReportExport type="inventory"/>
 
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-            <p className="text-sm text-gray-500">Total Products</p>
-            <p className="mt-2 text-3xl font-bold">{products.length}</p>
-          </div>
-
-          <div className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
-            <p className="text-sm text-gray-500">
-              Low Stock (1–{LOW_STOCK_LIMIT})
-            </p>
-            <p className="mt-2 text-3xl font-bold text-amber-600">
-              {lowStockCount}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-red-200 bg-white p-5 shadow-sm">
-            <p className="text-sm text-gray-500">Out of Stock</p>
-            <p className="mt-2 text-3xl font-bold text-red-600">
-              {outOfStockCount}
-            </p>
-          </div>
-        </section>
+        <section className="mb-6 grid gap-4 sm:grid-cols-3"><AdminStatCard title="Total Products" value={products.length} tone={0}/><AdminStatCard title="Low Stock (1–4)" value={lowStockCount} tone={2}/><AdminStatCard title="Out of Stock" value={outOfStockCount} tone={5}/></section>
 
         {error && (
           <div
@@ -276,6 +242,7 @@ export default function AdminInventoryPage() {
 
                             <div>
                               <p className="font-semibold">{product.name}</p>
+                              <p className="text-xs text-gray-500">{product.sku ?? "No SKU"}</p>
                               <p className="mt-1 text-xs text-gray-500">
                                 {product.isActive ? "Active" : "Inactive"}
                               </p>
@@ -295,7 +262,7 @@ export default function AdminInventoryPage() {
                           <input
                             type="number"
                             min="0"
-                            max="1000000"
+                            max={MAX_MANUAL_STOCK}
                             step="1"
                             inputMode="numeric"
                             aria-label={`New stock quantity for ${product.name}`}
@@ -316,7 +283,7 @@ export default function AdminInventoryPage() {
                             <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
                               Out of stock
                             </span>
-                          ) : product.stock <= LOW_STOCK_LIMIT ? (
+                          ) : isLowStock(product.stock) ? (
                             <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
                               Low stock
                             </span>

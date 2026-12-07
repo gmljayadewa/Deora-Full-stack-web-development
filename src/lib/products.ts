@@ -8,6 +8,10 @@ export type Product = {
   image?: string;
   images?: string[];
   description?: string;
+  ingredients?: string;
+  usage?: string;
+  safetyInformation?: string;
+  storageInstructions?: string;
 };
 
 export const CATEGORIES = [

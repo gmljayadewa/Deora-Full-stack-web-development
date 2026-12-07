@@ -10,7 +10,7 @@ const sections = [
         "heading":  "Information You Provide"
     },
     {
-        "body":  "Customer information may be used to manage accounts, process orders, arrange deliveries, provide support and protect our services.",
+        "body":  "Customer information may be used to manage accounts, process orders, arrange deliveries, provide support and protect our services. Newsletter emails are collected with consent; contact us to withdraw consent. Approved website reviews may publicly display your chosen name, rating and feedback. Contact messages are queued for delivery to our support team. Bank transfer evidence is restricted to authorized users.",
         "heading":  "Use of Information"
     },
     {
@@ -26,7 +26,7 @@ const sections = [
         "heading":  "Account Security"
     },
     {
-        "body":  "Contact our support team regarding access, correction or other applicable requests relating to your personal information.",
+        "body":  "Contact hello.deoradryfoods@gmail.com regarding access, correction, newsletter withdrawal or other applicable privacy requests.",
         "heading":  "Privacy Requests"
     }
 ];

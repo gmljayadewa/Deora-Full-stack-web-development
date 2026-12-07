@@ -3,12 +3,57 @@ import bcrypt from "bcryptjs";
 
 import { prisma } from "@/lib/prisma";
 import { sendVerificationEmail } from "@/lib/email-verification";
+import { getClientIp, getRetryAfterSeconds, rateLimit } from "../../../../lib/rate-limit";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    const key = `register:ip:${getClientIp(request)}`;
+    if (!rateLimit(key, 10, 10 * 60_000)) {
+      return NextResponse.json(
+        { message: "Too many registration attempts. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(getRetryAfterSeconds(key)) } },
+      );
+    }
+
+    // Bound the body before parsing, including requests without Content-Length.
+    const reader = request.body?.getReader();
+    if (!reader) {
+      return NextResponse.json({ message: "Invalid request" }, { status: 400 });
+    }
+    let raw = "";
+    let bytes = 0;
+    const decoder = new TextDecoder();
+    let body: Record<string, unknown>;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        bytes += value.byteLength;
+        if (bytes > 8192) {
+          await reader.cancel().catch(() => {});
+          return NextResponse.json({ message: "Request too large" }, { status: 413 });
+        }
+        raw += decoder.decode(value, { stream: true });
+      }
+      const parsed: unknown = JSON.parse(raw + decoder.decode());
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return NextResponse.json({ message: "Invalid request" }, { status: 400 });
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return NextResponse.json({ message: "Invalid request" }, { status: 400 });
+    }
+
+    if (
+      typeof body.name !== "string" ||
+      typeof body.email !== "string" ||
+      typeof body.password !== "string" ||
+      (body.phone != null && typeof body.phone !== "string")
+    ) {
+      return NextResponse.json({ message: "Invalid registration details" }, { status: 400 });
+    }
 
     const name = String(body.name ?? "").trim();
     const email = String(body.email ?? "")
@@ -34,6 +79,14 @@ export async function POST(request: Request) {
         { message: "Password must be at least 8 characters!" },
         { status: 400 },
       );
+    }
+
+    if (name.length > 200 || email.length > 254 || (phone && phone.length > 50)) {
+      return NextResponse.json({ message: "Registration details are too long" }, { status: 400 });
+    }
+    // bcrypt ignores bytes after its 72-byte input limit.
+    if (Buffer.byteLength(password, "utf8") > 72) {
+      return NextResponse.json({ message: "Password must not exceed 72 UTF-8 bytes" }, { status: 400 });
     }
 
     const existingUser = await prisma.user.findUnique({ where: { email } });

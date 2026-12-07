@@ -1,0 +1,3 @@
+ALTER TABLE "products" ADD COLUMN "weightGrams" INTEGER CHECK ("weightGrams" > 0);
+ALTER TABLE "orders" ADD COLUMN "shippingDistrict" TEXT, ADD COLUMN "shippingMethod" TEXT, ADD COLUMN "shippingFee" DECIMAL(10,2), ADD COLUMN "shippingWeightGrams" INTEGER;
+CREATE TABLE "shipping_rates" ("district" TEXT NOT NULL, "method" TEXT NOT NULL, "maxGrams" INTEGER NOT NULL CHECK ("maxGrams">0), "fee" INTEGER NOT NULL CHECK ("fee">=0), "packagingGrams" INTEGER NOT NULL CHECK ("packagingGrams">=0), "cod" BOOLEAN NOT NULL DEFAULT false, "enabled" BOOLEAN NOT NULL DEFAULT false, PRIMARY KEY ("district","method","maxGrams"));

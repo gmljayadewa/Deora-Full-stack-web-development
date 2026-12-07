@@ -2,11 +2,11 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { ChevronRight, ArrowLeft } from 'lucide-react';
-import { BLOG_POSTS, getPostBySlug } from '../../../lib/blog-posts';
+import { publicPost } from "@/lib/public-blog";
 
 type Params = Promise<{ slug: string }>;
 
-function formatDate(date: string): string {
+function formatDate(date: Date): string {
   return new Date(date).toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'long',
@@ -15,13 +15,11 @@ function formatDate(date: string): string {
   });
 }
 
-export function generateStaticParams() {
-  return BLOG_POSTS.map((post) => ({ slug: post.slug }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Params }) {
   const { slug } = await params;
-  const post = getPostBySlug(slug);
+  const post = await publicPost(slug);
   return {
     title: post ? `${post.title} | Deora` : 'Blog | Deora',
     description: post?.excerpt,
@@ -30,7 +28,7 @@ export async function generateMetadata({ params }: { params: Params }) {
 
 export default async function BlogPostPage({ params }: { params: Params }) {
   const { slug } = await params;
-  const post = getPostBySlug(slug);
+  const post = await publicPost(slug);
 
   if (!post) {
     notFound();
@@ -66,14 +64,15 @@ export default async function BlogPostPage({ params }: { params: Params }) {
           <Image
             src={post.image}
             alt={post.title}
-            fill
+            unoptimized
+                  fill
             sizes="(max-width: 768px) 100vw, 768px"
             className="object-contain p-6"
           />
         </div>
       )}
 
-      <div className="mt-8 space-y-6">
+      {post.videoUrl && /^https?:\/\//i.test(post.videoUrl) && <a href={post.videoUrl} target="_blank" rel="noopener noreferrer" className="mt-6 inline-block text-green-800 underline">Watch video</a>}<div className="mt-8 space-y-6">
         {post.sections.map((section, i) => (
           <section key={i}>
             {section.heading && (
