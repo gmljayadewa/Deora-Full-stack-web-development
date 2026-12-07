@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hashToken, sendVerificationEmail } from "@/lib/email-verification";
-import { rateLimit } from "@/lib/rate-limit";
+import { rateLimit, getClientIp, getRetryAfterSeconds } from "../../../../lib/rate-limit";
 
 // ===== POST: link එකෙන් එන token එක verify කරනවා =====
 export async function POST(request: Request) {
@@ -53,6 +53,13 @@ export async function POST(request: Request) {
 // ===== PUT: verification email එක ආයෙත් යවනවා =====
 export async function PUT(request: Request) {
   try {
+    const key = `resend:ip:${getClientIp(request)}`;
+    if (!rateLimit(key, 10, 10 * 60_000)) {
+      return NextResponse.json(
+        { message: "Too many requests. Please try again in a few minutes." },
+        { status: 429, headers: { "Retry-After": String(getRetryAfterSeconds(key)) } },
+      );
+    }
     const body = await request.json();
     const email = String(body.email ?? "")
       .trim()

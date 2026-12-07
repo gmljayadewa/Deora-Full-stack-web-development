@@ -6,7 +6,7 @@ import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import ProductCard from './ProductCard';
 import type { Product } from '../lib/products';
 
-export default function FeaturedProductsClient({ products }: { products: Product[] }) {
+export default function FeaturedProductsClient({ products, title = "Featured Products", embedded = false }: { products: Product[]; title?: string; embedded?: boolean }) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const scroll = (direction: 'left' | 'right') => {
@@ -16,10 +16,10 @@ export default function FeaturedProductsClient({ products }: { products: Product
   };
 
   return (
-    <section className="mx-auto max-w-6xl px-6 py-14">
-      <div className="flex items-center justify-between">
+    <section className={embedded ? "mt-8 min-w-0" : "mx-auto max-w-6xl px-6 py-14"}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-xl font-bold" style={{ color: 'var(--color-ink)' }}>
-          Featured Products
+          {title}
         </h2>
         <Link
           href="/shop"
@@ -30,8 +30,15 @@ export default function FeaturedProductsClient({ products }: { products: Product
         </Link>
       </div>
 
-      <div className="relative mt-8">
+      {embedded && (
+        <div className="mt-3 flex justify-end gap-2">
+          <button type="button" aria-label="Scroll recommended products left" onClick={() => scroll('left')} className="flex h-10 w-10 items-center justify-center rounded-full border border-[#DFE5DC] bg-white"><ChevronLeft size={20} /></button>
+          <button type="button" aria-label="Scroll recommended products right" onClick={() => scroll('right')} className="flex h-10 w-10 items-center justify-center rounded-full border border-[#DFE5DC] bg-white"><ChevronRight size={20} /></button>
+        </div>
+      )}
+      <div className={embedded ? "relative mt-2" : "relative mt-8"}>
         {/* Prev/Next arrows */}
+        {!embedded && <>
         <button
           aria-label="Scroll left"
           onClick={() => scroll('left')}
@@ -47,10 +54,11 @@ export default function FeaturedProductsClient({ products }: { products: Product
           <ChevronRight size={18} style={{ color: 'var(--color-ink)' }} />
         </button>
 
+        </>}
         {/* Scrollable product row */}
-        <div ref={scrollRef} className="flex gap-5 overflow-x-auto scroll-smooth pb-2" style={{ scrollbarWidth: 'none' }}>
+        <div ref={scrollRef} className={embedded ? "flex snap-x gap-4 overflow-x-auto scroll-smooth pb-3" : "flex gap-5 overflow-x-auto scroll-smooth pb-2"} style={embedded ? undefined : { scrollbarWidth: 'none' }} tabIndex={embedded ? 0 : undefined} aria-label={embedded ? "Recommended products, scroll horizontally" : undefined}>
           {products.map((product) => (
-            <div key={product.id} className="w-40 shrink-0 sm:w-48">
+            <div key={product.id} className={embedded ? "w-[210px] shrink-0 snap-start sm:w-[240px]" : "w-40 shrink-0 sm:w-48"}>
               <ProductCard product={product} />
             </div>
           ))}

@@ -6,7 +6,7 @@ export const metadata = {
 
 const sections = [
     {
-        "body":  "If you receive a damaged, defective or incorrect product, please contact our customer support team promptly.",
+        "body":  "If you receive a damaged, defective or incorrect product, please contact hello.deoradryfoods@gmail.com within 7 days of delivery.",
         "heading":  "Damaged or Incorrect Products"
     },
     {
@@ -18,11 +18,11 @@ const sections = [
         "heading":  "Food and Herbal Product Safety"
     },
     {
-        "body":  "Refund eligibility, payment method and processing arrangements will be communicated after reviewing your request.",
+        "body":  "Approved refunds are processed within 7–14 working days of approval. We will confirm the refund method after reviewing your request.",
         "heading":  "Refund Requests"
     },
     {
-        "body":  "Contact us promptly if you need to cancel an order. Cancellation arrangements depend on the order status and applicable consumer rights.",
+        "body":  "You may request cancellation before dispatch by contacting hello.deoradryfoods@gmail.com. Applicable consumer rights remain unaffected.",
         "heading":  "Order Cancellation"
     }
 ];

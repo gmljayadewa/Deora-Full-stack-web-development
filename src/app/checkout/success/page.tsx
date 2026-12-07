@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { BANK_DETAILS } from "@/lib/bank";
+import { bankPaymentState } from "@/lib/account-order-state";
 import SuccessEffects from "./SuccessEffects";
 import { requireAuth } from "@/lib/require-admin";
 import { redirect } from "next/navigation";
@@ -123,6 +124,7 @@ export default async function CheckoutSuccessPage({
         },
         include: {
           payment: true,
+          bankSlip: { select: { status: true } },
           items: { include: { product: { select: { name: true } } } },
         },
       })
@@ -144,6 +146,7 @@ export default async function CheckoutSuccessPage({
     else view = "pending";
   }
 
+  const bankState = order ? bankPaymentState(order.status, method, status, order.bankSlip?.status) : null;
   const v = VIEWS[view];
   const Icon = v.icon;
 
@@ -182,7 +185,9 @@ export default async function CheckoutSuccessPage({
           className="mx-auto mt-3 max-w-md text-sm"
           style={{ color: "var(--color-muted)" }}
         >
-          {v.text}
+          {view === "bank" && bankState && !bankState.canUpload
+            ? bankState.kind === "review" ? "Your payment receipt is awaiting verification. Please do not pay again." : "Payment upload is unavailable. View your order details or contact support."
+            : v.text}
         </p>
       </div>
 
@@ -240,7 +245,7 @@ export default async function CheckoutSuccessPage({
       )}
 
       {/* Bank Transfer details */}
-      {order && view === "bank" && (
+      {order && view === "bank" && bankState?.canUpload && (
         <div
           className="mt-6 rounded-xl border p-5 text-sm"
           style={{ borderColor: "var(--color-line)", background: "white" }}
@@ -290,7 +295,7 @@ export default async function CheckoutSuccessPage({
           <p className="mt-3 text-xs" style={{ color: "var(--color-muted)" }}>
             Please use order number #{shortId} as the payment reference. Upload your slip from My Account.
           </p>
-          <Link href="/account" className="block mt-3 underline">Upload payment slip in My Account</Link>
+          <Link href={`/account?tab=orders&view=details&order=${encodeURIComponent(order.id)}#payment-slip`} className="inline-flex mt-3 min-h-11 items-center rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-[#194832]">Upload Slip</Link>
           {whatsappNumber && (
             <a
               href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
@@ -308,7 +313,8 @@ export default async function CheckoutSuccessPage({
         </div>
       )}
 
-      <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+      <div className="mt-8 flex flex-wrap justify-center gap-2">
+        {order && <Link href={`/account?tab=orders&view=placed&order=${encodeURIComponent(order.id)}`} className="inline-flex min-h-11 items-center rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-[#194832]">My Order</Link>}
         {view === "failed" ? (
           <Link
             href="/cart"

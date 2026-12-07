@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight } from 'lucide-react';
-import { BLOG_POSTS } from '../../lib/blog-posts';
+import { publicPosts } from "@/lib/public-blog";
 
 export const metadata = {
   title: 'Blog | Deora',
 };
 
-function formatDate(date: string): string {
+function formatDate(date: Date): string {
   return new Date(date).toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'long',
@@ -16,7 +16,9 @@ function formatDate(date: string): string {
   });
 }
 
-export default function BlogPage() {
+export const dynamic = "force-dynamic";
+export default async function BlogPage() {
+  const posts = await publicPosts();
   return (
     <div className="mx-auto max-w-6xl px-6 py-10">
       <h1 className="font-display text-2xl font-bold" style={{ color: 'var(--color-ink)' }}>
@@ -27,7 +29,7 @@ export default function BlogPage() {
       </p>
 
       <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {BLOG_POSTS.map((post) => (
+        {posts.map((post) => (
           <Link
             key={post.slug}
             href={`/blog/${post.slug}`}
@@ -42,6 +44,7 @@ export default function BlogPage() {
                 <Image
                   src={post.image}
                   alt={post.title}
+                  unoptimized
                   fill
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                   className="object-contain p-4"

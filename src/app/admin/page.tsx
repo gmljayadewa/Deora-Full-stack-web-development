@@ -1,7 +1,10 @@
+import { adminColors } from "@/components/AdminStatCard";
+import { ShoppingBag, Box, Layers, Star, BookOpen, Tag, Mail, Truck } from "lucide-react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/require-admin";
+import { LOW_STOCK_THRESHOLD } from "@/lib/stock-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +39,7 @@ const dashboardCards = (
     icon: "orders",
     iconBg: "bg-[#E8F1EB] text-[#1B4332]",
     accent: "border-t-[#1B4332]",
-    color: "bg-[#E8F1EB] text-[#1B4332]",
+    color: "bg-[#BFE5CE] text-[#20583B]",
   },
   {
     title: "Pending Orders",
@@ -45,7 +48,7 @@ const dashboardCards = (
     icon: "pending",
     iconBg: "bg-[#FBF0D9] text-[#805B1B]",
     accent: "border-t-[#C49A4A]",
-    color: "bg-[#FBF0D9] text-[#805B1B]",
+    color: "bg-[#FFE0A3] text-[#80540F]",
   },
   {
     title: "Active Products",
@@ -54,7 +57,7 @@ const dashboardCards = (
     icon: "products",
     iconBg: "bg-[#F2E9DF] text-[#8A5637]",
     accent: "border-t-[#B88764]",
-    color: "bg-[#F2E9DF] text-[#75452D]",
+    color: "bg-[#D6E9AD] text-[#456322]",
   },
   {
     title: "Payments Received",
@@ -63,7 +66,7 @@ const dashboardCards = (
     icon: "payments",
     iconBg: "bg-[#E8EDFA] text-[#3455A4]",
     accent: "border-t-[#5875C4]",
-    color: "bg-[#E8EDFA] text-[#3455A4]",
+    color: "bg-[#BFDDEC] text-[#28566D]",
   },
 ];
 
@@ -185,7 +188,7 @@ export default async function AdminDashboardPage() {
 
     prisma.inventory.findMany({
       where: {
-        quantity: { lte: 5 },
+        quantity: { lt: LOW_STOCK_THRESHOLD },
         product: { isActive: true },
       },
       include: {
@@ -218,7 +221,7 @@ export default async function AdminDashboardPage() {
   );
 
   return (
-    <main className="min-h-screen bg-[#F7F7F1] px-4 py-8 sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-[#F7F8F2] px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
         {/* Header */}
         <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -253,15 +256,15 @@ export default async function AdminDashboardPage() {
           {cards.map((card) => (
             <article
               key={card.title}
-              className={`flex min-h-[190px] flex-col justify-between overflow-hidden rounded-2xl border border-[#E5E6DD] border-t-4 ${card.accent} bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md`}
+              className={`flex min-h-[135px] flex-col justify-between overflow-hidden rounded-2xl ${card.color} p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-[#6B756D]">
+                  <p className="text-sm font-medium">
                     {card.title}
                   </p>
 
-                  <p className="mt-3 break-words text-2xl font-bold tracking-tight text-[#1B4332]">
+                  <p className="mt-3 break-words text-2xl font-bold tracking-tight">
                     {card.value}
                   </p>
                 </div>
@@ -405,9 +408,10 @@ export default async function AdminDashboardPage() {
             <div className="flex items-center justify-between gap-3 border-b border-[#ECEDE5] px-5 py-5">
               <div>
                 <h2 className="font-bold text-[#1B4332]">Low Stock Alert</h2>
+                <Link href="/admin/inventory" className="text-sm font-semibold text-green-800 underline">View all inventory</Link>
 
                 <p className="mt-1 text-sm text-[#6B756D]">
-                  Active products with 5 or fewer items.
+                  Active products with fewer than 5 items (including out of stock).
                 </p>
               </div>
 
@@ -462,7 +466,7 @@ export default async function AdminDashboardPage() {
                       </p>
 
                       <p className="mt-1 text-xs text-[#6B756D]">
-                        Inventory warning
+                        {item.quantity === 0 ? "Out of stock" : "Low stock — restock soon"}
                       </p>
                     </div>
 
@@ -514,7 +518,7 @@ export default async function AdminDashboardPage() {
               },
               {
                 title: "Reviews",
-                description: "Moderate verified customer reviews.",
+                description: "Manage website and verified product reviews.",
                 href: "/admin/reviews",
                 icon: "blog",
                 color: "bg-[#E8F1EB] text-[#1B4332]",
@@ -528,27 +532,30 @@ export default async function AdminDashboardPage() {
                 color: "bg-[#F2E9DF] text-[#8A5637]",
                 border: "hover:border-[#DEC6B3]",
               },
-            ].map((item) => (
+              {title:"Offers",description:"Best sellers and special offers",href:"/admin/promotions",icon:"blog",color:"bg-orange-800",border:""},
+              {title:"Newsletter",description:"Manage subscribers",href:"/admin/newsletter",icon:"blog",color:"bg-blue-800",border:""},
+              {title:"Shipping",description:"Shipping zones — coming soon",href:"/admin/shipping",icon:"products",color:"bg-teal-800",border:""},
+            ].map((item, index) => (
               <Link
                 key={item.title}
                 href={item.href}
-                className={`group flex min-h-[180px] flex-col rounded-2xl border border-[#E5E6DD] bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md ${item.border}`}
+                className={`group flex min-h-[140px] flex-col rounded-2xl border border-transparent p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md ${adminColors[index]}`}
               >
                 <div className="flex items-center justify-between gap-3">
                   <span
-                    className={`inline-flex h-12 w-12 items-center justify-center rounded-xl ${item.color}`}
+                    className={`inline-flex h-12 w-12 items-center justify-center rounded-xl bg-white/40`}
                   >
-                    <DashboardIcon name={item.icon} />
+                    {(() => { const Icon = [ShoppingBag, Box, Layers, Star, BookOpen, Tag, Mail, Truck][index]; return <Icon size={22}/>; })()}
                   </span>
 
-                  <span className="text-lg text-[#A0A79F] transition group-hover:translate-x-1 group-hover:text-[#367653]">
+                  <span className="text-lg transition group-hover:translate-x-1">
                     →
                   </span>
                 </div>
 
-                <h3 className="mt-4 font-bold text-[#1B4332]">{item.title}</h3>
+                <h3 className="mt-4 font-bold">{item.title}</h3>
 
-                <p className="mt-2 text-sm leading-6 text-[#6B756D]">
+                <p className="mt-2 text-sm leading-6">
                   {item.description}
                 </p>
               </Link>

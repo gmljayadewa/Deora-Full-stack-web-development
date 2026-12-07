@@ -18,6 +18,7 @@ function formatPrice(value: number): string {
 export default function ProductCard({ product }: { product: Product }) {
   const { addItem } = useCart();
   const [added, setAdded] = useState(false);
+  const [failedImage,setFailedImage]=useState<string | undefined>();
 
   const handleAddToCart = () => {
     addItem(product, 1);
@@ -37,9 +38,10 @@ export default function ProductCard({ product }: { product: Product }) {
           className="relative flex aspect-square w-full items-center justify-center overflow-hidden"
           style={{ background: "var(--color-surface)" }}
         >
-          {product.image ? (
+          {product.image && failedImage !== product.image ? (
             <Image
               src={product.image}
+              onError={()=>setFailedImage(product.image)}
               alt={product.name}
               fill
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
@@ -47,7 +49,7 @@ export default function ProductCard({ product }: { product: Product }) {
             />
           ) : (
             <span className="text-xs" style={{ color: "var(--color-muted)" }}>
-              Image
+              Image coming soon
             </span>
           )}
         </div>
@@ -98,15 +100,15 @@ export default function ProductCard({ product }: { product: Product }) {
           {formatPrice(product.price)}
         </p>
 
-        <div className="mt-auto flex gap-2 pt-3">
+        <div className="mt-auto flex gap-2 pt-3 max-[400px]:flex-col">
           <BuyNowButton
             product={product}
             quantity={1}
-            className="flex-1 whitespace-nowrap px-2 py-2 text-xs"
+            className="flex-1 whitespace-nowrap px-2 py-2 text-xs max-[400px]:min-h-11 max-[400px]:min-w-0 max-[400px]:whitespace-normal max-[400px]:px-1"
           />
           <button
             onClick={handleAddToCart}
-            className="flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-md px-2 py-2 text-xs font-medium transition-colors"
+            className="flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-md px-2 py-2 text-xs font-medium transition-colors max-[400px]:min-h-11 max-[400px]:min-w-0 max-[400px]:whitespace-normal max-[400px]:px-1 max-[400px]:text-center"
             style={{
               background: added ? "var(--color-brand)" : "transparent",
               color: added ? "#fff" : "var(--color-brand)",

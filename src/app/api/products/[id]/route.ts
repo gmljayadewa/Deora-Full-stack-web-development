@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { productDetailError } from "@/lib/product-details";
 import { requireAdmin, authErrorResponse } from "@/lib/require-admin";
 
 export async function PUT(
@@ -16,9 +17,28 @@ export async function PUT(
   try {
     const { id } = await params;
     const body = await request.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ message: "Invalid product data." }, { status: 400 });
+    }
+    const detailError = productDetailError(body);
+    if (detailError) return NextResponse.json({ message: detailError }, { status: 400 });
 
     // Allowlist: body ekama Prisma ta denne na
     const data: Record<string, unknown> = {};
+    // Never allow an assigned SKU or its original category to be changed.
+    const current = await prisma.product.findUnique({
+      where: { id },
+      select: { sku: true, categoryId: true },
+    });
+    if (!current) {
+      return NextResponse.json({ message: "Product not found" }, { status: 404 });
+    }
+    if (body.sku !== undefined && body.sku !== current.sku) {
+      return NextResponse.json({ message: "SKU cannot be changed." }, { status: 409 });
+    }
+    if (body.categoryId !== undefined && body.categoryId !== current.categoryId) {
+      return NextResponse.json({ message: "Product category is locked to its SKU." }, { status: 409 });
+    }
     if (typeof body.name === "string" && body.name.trim())
       data.name = body.name.trim();
     if (typeof body.description === "string")
@@ -26,9 +46,10 @@ export async function PUT(
     if (typeof body.ingredients === "string")
       data.ingredients = body.ingredients;
     if (typeof body.usage === "string") data.usage = body.usage;
+    if (typeof body.safetyInformation === "string") data.safetyInformation = body.safetyInformation.trim() || null;
+    if (typeof body.storageInstructions === "string") data.storageInstructions = body.storageInstructions.trim() || null;
     if (typeof body.image === "string") data.image = body.image;
     if (typeof body.isActive === "boolean") data.isActive = body.isActive;
-    if (typeof body.categoryId === "string") data.categoryId = body.categoryId;
     if (body.price !== undefined) {
       const price = Number(body.price);
       if (!Number.isFinite(price) || price <= 0) {
@@ -47,6 +68,7 @@ export async function PUT(
     const updatedProduct = await prisma.product.update({ where: { id }, data });
     return NextResponse.json(updatedProduct, { status: 200 });
   } catch (error: unknown) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return NextResponse.json({ message: "SKU already exists" }, { status: 409 });
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
       return NextResponse.json(
         { message: "Product not found" },

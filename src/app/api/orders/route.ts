@@ -13,6 +13,7 @@ import { decrementStock, OutOfStockError } from "@/services/inventory.service";
 
 import { isCheckoutEnabled } from "@/lib/checkout-availability";
 import { queueOrderEmail, queueAdminEmail } from "@/lib/order-email";
+import { rateLimit, getRetryAfterSeconds } from "../../../lib/rate-limit";
 
 const METHOD_MAP = {
   COD: "CASH_ON_DELIVERY",
@@ -326,6 +327,16 @@ export async function POST(request: NextRequest) {
     }
 
     if (!isCheckoutEnabled()) return jsonError("Checkout is temporarily unavailable", 503);
+
+    // Existing idempotent orders were returned above. Limit new order attempts
+    // per authenticated customer, not per IP (shared networks are common).
+    const rateKey = `order:create:${userId}`;
+    if (!rateLimit(rateKey, 10, 10 * 60_000)) {
+      return NextResponse.json(
+        { message: "Too many order attempts. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(getRetryAfterSeconds(rateKey)) } },
+      );
+    }
 
     const products = await prisma.product.findMany({
       where: {

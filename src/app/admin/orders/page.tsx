@@ -1,8 +1,9 @@
 "use client";
 
+import ReportExport from "@/components/ReportExport";
+import AdminPageHeader from "@/components/AdminPageHeader";
 import { useCallback, useEffect, useState } from "react";
 import BankSlipForm from "@/components/BankSlipForm";
-import Link from "next/link";
 import { codPaymentTarget } from "@/lib/cod-flow";
 
 type OrderStatus =
@@ -93,6 +94,7 @@ const readable = (value: string) =>
   value.charAt(0) + value.slice(1).toLowerCase().replaceAll("_", " ");
 
 export default function AdminOrdersPage() {
+  const [editing,setEditing]=useState<string|null>(null);
   const [reasons, setReasons] = useState<Record<string,string>>({});
   const [quantities, setQuantities] = useState<Record<string,string>>({});
   const [orders, setOrders] = useState<Order[]>([]);
@@ -261,46 +263,24 @@ export default function AdminOrdersPage() {
   ).length;
 
   return (
-    <main className="min-h-screen bg-[#F7F7F1] px-4 py-8 sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-[#F7F8F2] px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
-        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <Link
-              href="/admin"
-              className="text-sm font-semibold text-[#367653] hover:underline"
-            >
-              ← Back to Dashboard
-            </Link>
-
-            <p className="mt-4 text-xs font-bold uppercase tracking-[0.22em] text-[#367653]">
-              Deora Management
-            </p>
-
-            <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#1B4332] sm:text-4xl">
-              Orders Management
-            </h1>
-
-            <p className="mt-2 text-sm text-[#6B756D]">
-              Review customer orders and manage order and payment statuses.
-            </p>
-          </div>
-
-          <button
+        <AdminPageHeader title="Order Management" description="Review customer orders and manage order and payment statuses."><button
             type="button"
             onClick={() => void loadOrders()}
             disabled={loading}
             className="inline-flex h-10 items-center justify-center rounded-lg border border-[#D9DFD6] bg-white px-4 text-sm font-semibold text-[#1B4332] shadow-sm hover:bg-[#E8F1EB] disabled:opacity-50"
           >
             {loading ? "Refreshing..." : "↻ Refresh"}
-          </button>
-        </header>
+          </button></AdminPageHeader>
+        <ReportExport type="orders"/>
 
         <section className="mb-6 grid gap-4 sm:grid-cols-3">
           <SummaryCard
             title="Total Orders"
             value={orders.length}
             color="border-t-[#1B4332]"
-            iconColor="bg-[#E8F1EB] text-[#1B4332]"
+            iconColor="bg-[#BFE5CE] text-[#20583B]"
             icon="▤"
           />
 
@@ -308,7 +288,7 @@ export default function AdminOrdersPage() {
             title="Pending Orders"
             value={pendingCount}
             color="border-t-[#C49A4A]"
-            iconColor="bg-[#FBF0D9] text-[#805B1B]"
+            iconColor="bg-[#FFE0A3] text-[#80540F]"
             icon="◷"
           />
 
@@ -316,7 +296,7 @@ export default function AdminOrdersPage() {
             title="Paid Orders"
             value={paidCount}
             color="border-t-[#5875C4]"
-            iconColor="bg-[#E8EDFA] text-[#3455A4]"
+            iconColor="bg-[#BFDDEC] text-[#28566D]"
             icon="✓"
           />
         </section>
@@ -424,8 +404,8 @@ export default function AdminOrdersPage() {
                   draft.paymentStatus !== paymentStatus;
 
                 return (
-                  <article key={order.id} className="p-5 sm:p-6">
-                    <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+                  <article key={order.id} className="m-3 rounded-lg border border-[#DFE5DC] bg-white p-5 sm:p-6">
+                    <div className="flex flex-col gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="font-mono text-sm font-bold text-[#1B4332]">
@@ -474,7 +454,7 @@ export default function AdminOrdersPage() {
                         </p>
                       </div>
 
-                      <div className="w-full rounded-xl border border-[#E5E6DD] bg-[#FAFBF8] p-4 xl:max-w-sm">
+                      <div className="w-full rounded-xl border border-[#E5E6DD] bg-[#FAFBF8] p-4">
                         <div className="flex items-center justify-between gap-3">
                           <span className="text-sm text-[#6B756D]">
                             Order total
@@ -501,7 +481,7 @@ export default function AdminOrdersPage() {
                           Method: {order.payment?.method ?? "Not recorded"}
                         </p>
 
-                        <div className="mt-4 border-t border-[#E5E6DD] pt-4">
+                        <details className="mt-4 border-t border-[#E5E6DD] pt-4"><summary className="cursor-pointer text-sm font-semibold text-[#285B40]">View order items</summary>
                           <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#6B756D]">
                             Items
                           </p>
@@ -524,10 +504,10 @@ export default function AdminOrdersPage() {
                               </li>
                             ))}
                           </ul>
-                        </div>
+                        </details>
 
                         {order.payment?.method === "BANK_TRANSFER" && order.bankSlip?.status === "PENDING" && <BankSlipForm orderId={order.id} admin onSaved={() => void loadOrders()} />}
-                        <div className="mt-5 space-y-3 border-t border-[#E5E6DD] pt-4">
+                        <div className="mt-4 flex justify-center gap-2"><button type="button" className="rounded-md border border-[#285B40] px-4 py-2 text-sm text-[#285B40] active:bg-[#285B40] active:text-white" onClick={()=>setEditing(editing===order.id?null:order.id)}>{editing===order.id?"Close Edit":"Edit"}</button></div>{editing===order.id&&<div className="mt-5 space-y-3 border-t border-[#E5E6DD] pt-4">
                           <div>
                             <label
                               htmlFor={`order-${order.id}`}
@@ -597,7 +577,7 @@ export default function AdminOrdersPage() {
                               savingId === order.id ||
                               savingId !== null
                             }
-                            className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-[#1B4332] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#24563F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B69A5C] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-[#A6B5A9]"
+                            className="mx-auto flex items-center justify-center bg-[#1B4332] font-semibold text-white shadow-sm transition hover:bg-[#24563F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B69A5C] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-[#A6B5A9] w-fit max-w-full min-h-11 sm:min-h-10 rounded-lg px-4 py-2 text-sm"
                           >
                             {savingId === order.id
                               ? "Saving..."
@@ -618,7 +598,7 @@ export default function AdminOrdersPage() {
                               Card payment outcomes are controlled by PayHere.
                             </p>
                           )}
-                        </div>
+                        </div>}
                       </div>
                     </div>
                   </article>
@@ -647,11 +627,11 @@ function SummaryCard({
 }) {
   return (
     <article
-      className={`flex min-h-[130px] items-center justify-between gap-4 rounded-2xl border border-[#E5E6DD] border-t-4 ${color} bg-white p-5 shadow-sm`}
+      className={`flex min-h-[130px] items-center justify-between gap-4 rounded-2xl ${color} ${iconColor} p-5 shadow-sm`}
     >
       <div>
-        <p className="text-sm font-medium text-[#6B756D]">{title}</p>
-        <p className="mt-2 text-3xl font-bold text-[#1B4332]">
+        <p className="text-sm font-medium">{title}</p>
+        <p className="mt-2 text-3xl font-bold">
           {value.toLocaleString()}
         </p>
       </div>

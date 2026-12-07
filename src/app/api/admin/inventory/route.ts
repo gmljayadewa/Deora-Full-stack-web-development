@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, authErrorResponse } from "@/lib/require-admin";
+import { isValidManualStock } from "@/lib/stock-policy";
 
 // F01 cleanup: me file eke tibba local requireAdmin() eka hari (DB role
 // check karala tibba), eth eka copy-paste kara code ekak unu. Dan
@@ -16,6 +17,7 @@ export async function GET() {
     const products = await prisma.product.findMany({
       select: {
         id: true,
+        sku: true,
         name: true,
         image: true,
         isActive: true,
@@ -61,9 +63,7 @@ export async function PATCH(request: Request) {
       !("quantity" in body) ||
       typeof body.productId !== "string" ||
       typeof body.quantity !== "number" ||
-      !Number.isSafeInteger(body.quantity) ||
-      body.quantity < 0 ||
-      body.quantity > 1_000_000
+      !isValidManualStock(body.quantity)
     ) {
       return NextResponse.json(
         {

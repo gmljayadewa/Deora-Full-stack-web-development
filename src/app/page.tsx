@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import Hero from '../components/Hero';
 import ShopByCategory from '../components/ShopByCategory';
 import PromoBanner from '../components/PromoBanner';

@@ -18,7 +18,7 @@ const sections = [
         "heading":  "Pricing and Availability"
     },
     {
-        "body":  "Orders are subject to availability and confirmation. Use the payment methods presented at checkout.",
+        "body":  "Orders are subject to availability and confirmation. Use the payment methods presented at checkout. Cancellation may be requested before dispatch. Offers are subject to their stated conditions and availability.",
         "heading":  "Orders and Payments"
     },
     {

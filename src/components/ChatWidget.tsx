@@ -2,13 +2,19 @@
 
 import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { useCart } from "@/context/CartContext";
+import type { CartOption } from "@/lib/ai/chat-cart";
+import type { Product } from "@/lib/products";
 
 type Message = {
   role: "user" | "assistant";
   content: string;
+  cartOptions?: CartOption[];
+  cartLink?: boolean;
 };
 
-const BOT_AVATAR = "/bot-avatar.svg";
+const BOT_AVATAR = "/deo-avatar.svg";
 const USER_AVATAR = "/user-avatar.svg";
 
 function Avatar({ src, alt }: { src: string; alt: string }) {
@@ -78,6 +84,10 @@ export default function ChatWidget() {
     },
   ]);
 
+  const { addItem, items, ready } = useCart();
+  const [cartBusy, setCartBusy] = useState(false);
+  const [usedOptions, setUsedOptions] = useState<Record<string, boolean>>({});
+  const cartLock = useRef(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -92,10 +102,41 @@ export default function ChatWidget() {
     });
   }, [messages, loading]);
 
-  async function sendMessage() {
-    const text = input.trim();
+  async function addFromChat(option: CartOption, key: string) {
+    if (!ready || loading || sendingRef.current || cartLock.current || usedOptions[key]) return;
+    cartLock.current = true;
+    setCartBusy(true);
+    try {
+      const quantity = (items.find(item => item.product.id === option.id)?.quantity ?? 0) + 1;
+      const res = await fetch("/api/chat?cartProductId=" + encodeURIComponent(option.id) + "&quantity=" + quantity, { cache: "no-store", signal: AbortSignal.timeout(15000) });
+      if (!res.ok) {
+        const message = res.status === 409 ? "There isn't enough stock for your cart." : "I couldn't check availability. Please try again.";
+        setMessages(prev => [...prev, { role: "assistant", content: message }]);
+        return;
+      }
+      const data: { product?: Product } = await res.json();
+      const p = data.product;
+      if (!p || p.id !== option.id || typeof p.name !== "string" || !Number.isFinite(p.price) || p.price <= 0) throw new Error("Invalid product");
+      if (p.price !== option.price) {
+        setMessages(prev => [...prev, { role: "assistant", content: "The price has changed. Please confirm the current price below.", cartOptions: [{ id: p.id, name: p.name, price: p.price }] }]);
+        setUsedOptions(prev => ({ ...prev, [key]: true }));
+        return;
+      }
+      addItem(p, 1);
+      setUsedOptions(prev => ({ ...prev, [key]: true }));
+      setMessages(prev => [...prev, { role: "assistant", content: "Added 1 × " + p.name + " to your cart.", cartLink: true }]);
+    } catch {
+      setMessages(prev => [...prev, { role: "assistant", content: "I couldn't add that item. Please try again." }]);
+    } finally {
+      cartLock.current = false;
+      setCartBusy(false);
+    }
+  }
 
-    if (!text || text.length > 500 || loading || sendingRef.current) {
+  async function sendMessage(question = input) {
+    const text = question.trim();
+
+    if (!text || text.length > 500 || loading || sendingRef.current || cartLock.current) {
       return;
     }
 
@@ -132,6 +173,7 @@ export default function ChatWidget() {
       });
 
       let reply: string;
+      let cartOptions: CartOption[] | undefined;
 
       if (res.ok) {
         const data: unknown = await res.json();
@@ -144,6 +186,13 @@ export default function ChatWidget() {
           data.reply.trim()
         ) {
           reply = data.reply;
+          if ("cartOptions" in data && Array.isArray(data.cartOptions)) {
+            cartOptions = data.cartOptions.filter((p: unknown): p is CartOption => {
+              if (!p || typeof p !== "object") return false;
+              const v = p as Record<string, unknown>;
+              return typeof v.id === "string" && typeof v.name === "string" && typeof v.price === "number" && Number.isFinite(v.price) && v.price > 0;
+            }).slice(0, 3);
+          }
         } else {
           reply = "Sorry, I couldn't generate a response. Please try again.";
         }
@@ -161,6 +210,8 @@ export default function ChatWidget() {
         {
           role: "assistant",
           content: reply,
+          cartOptions,
+          cartLink: cartOptions !== undefined,
         },
       ]);
     } catch (error: unknown) {
@@ -183,7 +234,7 @@ export default function ChatWidget() {
   }
 
   return (
-    <div className="mx-auto flex h-125 w-full max-w-md flex-col overflow-hidden rounded-2xl border border-green-100 bg-white shadow-lg">
+    <div className="mx-auto flex h-125 max-h-[calc(100dvh-9rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-green-100 bg-white shadow-lg">
       {/* Chat header */}
       <div className="flex items-center gap-3 bg-green-800 px-4 py-4 text-white">
         <Avatar src={BOT_AVATAR} alt="Deo" />
@@ -231,7 +282,18 @@ export default function ChatWidget() {
                     {message.content}
                   </p>
                 ) : (
-                  <FormattedMessage content={message.content} />
+                  <>
+                    <FormattedMessage content={message.content} />
+                    {message.cartOptions?.map(option => {
+                      const key = index + ":" + option.id;
+                      return <div key={key} className="mt-2 rounded-lg border border-green-100 p-2">
+                        <p className="font-semibold">{option.name}</p>
+                        <p className="text-xs">Rs. {option.price.toLocaleString("en-LK")}</p>
+                        <button type="button" disabled={!ready || loading || cartBusy || usedOptions[key]} onClick={() => void addFromChat(option, key)} className="mt-2 w-full rounded-md bg-green-800 px-2 py-2 text-xs font-semibold text-white disabled:opacity-50">{usedOptions[key] ? "Selected" : cartBusy ? "Checking..." : "Add to Cart"}</button>
+                      </div>;
+                    })}
+                    {message.cartLink && <Link href="/cart" className="mt-2 inline-block text-sm font-medium text-green-800 underline">View Cart</Link>}
+                  </>
                 )}
               </div>
             </div>
@@ -260,6 +322,7 @@ export default function ChatWidget() {
           </div>
         )}
 
+        {messages.length===1 && <div className="space-y-2"><p className="text-xs text-gray-600">Suggested questions</p>{["What products do you recommend?","What are your delivery charges?","How can I place an order?"].map(question=><button key={question} type="button" disabled={loading} onClick={()=>void sendMessage(question)} className="block w-full rounded-md border border-green-200 bg-white p-2 text-left text-sm text-green-900 hover:bg-green-50">{question}</button>)}</div>}
         <div ref={bottomRef} />
       </div>
 
@@ -286,7 +349,7 @@ export default function ChatWidget() {
 
           <button
             type="submit"
-            disabled={loading || !input.trim()}
+            disabled={loading || cartBusy || !input.trim()}
             aria-label="Send message"
             className="flex shrink-0 items-center justify-center rounded-xl bg-green-700 px-4 py-3 text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-40"
           >

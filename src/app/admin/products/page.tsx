@@ -1,6 +1,11 @@
 "use client";
 
+import ProductDetailsEditor from "@/components/ProductDetailsEditor";
+import AdminStatCard from "@/components/AdminStatCard";
+import ProductCsvImport from "@/components/ProductCsvImport";
+import AdminPageHeader from "@/components/AdminPageHeader";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { MAX_MANUAL_STOCK, isValidManualStock } from "@/lib/stock-policy";
 
 type Category = {
   id: string;
@@ -9,11 +14,14 @@ type Category = {
 };
 
 type Product = {
+  sku?: string | null;
   id: string;
   name: string;
   description?: string | null;
   ingredients?: string;
   usage?: string;
+  safetyInformation?: string | null;
+  storageInstructions?: string | null;
   price: number | string;
   image?: string | null;
   isActive: boolean;
@@ -23,6 +31,7 @@ type Product = {
 };
 
 type ProductForm = {
+  sku: string;
   name: string;
   description: string;
   price: string;
@@ -30,10 +39,13 @@ type ProductForm = {
   image: string;
   ingredients: string;
   usage: string;
+  safetyInformation: string;
+  storageInstructions: string;
   stock: string;
 };
 
 const initialForm: ProductForm = {
+  sku: "",
   name: "",
   description: "",
   price: "",
@@ -41,6 +53,8 @@ const initialForm: ProductForm = {
   image: "",
   ingredients: "",
   usage: "",
+  safetyInformation: "",
+  storageInstructions: "",
   stock: "0",
 };
 
@@ -110,6 +124,7 @@ export default function AdminProductsPage() {
       const query = search.trim().toLowerCase();
 
       const matchesSearch =
+        (product.sku ?? "").toLowerCase().includes(query) ||
         product.name.toLowerCase().includes(query) ||
         (product.description ?? "").toLowerCase().includes(query);
 
@@ -142,6 +157,7 @@ export default function AdminProductsPage() {
   function openEditModal(product: Product) {
     setEditingId(product.id);
     setForm({
+      sku: product.sku ?? "",
       name: product.name,
       description: product.description ?? "",
       price: String(product.price),
@@ -149,6 +165,8 @@ export default function AdminProductsPage() {
       image: product.image ?? "",
       ingredients: product.ingredients ?? "",
       usage: product.usage ?? "",
+      safetyInformation: product.safetyInformation ?? "",
+      storageInstructions: product.storageInstructions ?? "",
       stock: String(product.inventory?.quantity ?? 0),
     });
     setError("");
@@ -165,6 +183,7 @@ export default function AdminProductsPage() {
 
   async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     setError("");
     setNotice("");
 
@@ -193,7 +212,7 @@ export default function AdminProductsPage() {
 
     if (
       !editingId &&
-      (!Number.isInteger(stock) || stock < 0 || stock > 1000000)
+      (!form.stock.trim() || !isValidManualStock(stock))
     ) {
       setError("Stock must be a whole number between 0 and 1,000,000.");
       return;
@@ -219,10 +238,12 @@ export default function AdminProductsPage() {
         name: form.name.trim(),
         description: form.description.trim(),
         price,
-        categoryId: form.categoryId,
+        ...(!editingId ? { categoryId: form.categoryId } : {}),
         image: form.image.trim(),
         ingredients: form.ingredients.trim(),
         usage: form.usage.trim(),
+        safetyInformation: form.safetyInformation.trim(),
+        storageInstructions: form.storageInstructions.trim(),
         ...(!editingId ? { stock, isActive: true } : {}),
       };
 
@@ -250,7 +271,7 @@ export default function AdminProductsPage() {
       setNotice(
         editingId
           ? "Product updated successfully."
-          : "Product created successfully.",
+          : `Product created successfully. SKU: ${result.sku ?? "See product list"}`,
       );
 
       await loadData();
@@ -308,35 +329,17 @@ export default function AdminProductsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F7F7F1] px-4 py-8 text-gray-900 sm:px-6 lg:px-10">
+    <main className="min-h-screen bg-[#F7F8F2] px-4 py-8 text-gray-900 sm:px-6 lg:px-10">
       <div className="mx-auto max-w-7xl">
-        <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <a
-              href="/admin"
-              className="mb-3 inline-block text-sm font-medium text-[#367653] hover:underline"
-            >
-              ← Admin Dashboard
-            </a>
-
-            <h1 className="text-3xl font-bold tracking-tight text-[#1B4332]">
-              Products Management
-            </h1>
-
-            <p className="mt-2 text-sm text-gray-600">
-              Manage products, pricing, descriptions, and store visibility.
-            </p>
-          </div>
-
-          <button
+        <AdminPageHeader title="Product Management" description="Manage products, pricing, descriptions and store visibility."><button
             type="button"
             onClick={openAddModal}
             disabled={categories.length === 0}
-            className="rounded-xl bg-[#1B4332] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#367653] disabled:cursor-not-allowed disabled:opacity-50"
+            className="border border-[#285B40] font-semibold text-[#285B40] transition active:bg-[#285B40] active:text-white disabled:cursor-not-allowed disabled:opacity-50 inline-flex w-[160px] max-w-full min-h-11 sm:min-h-10 items-center justify-center rounded-md px-4 py-2 text-sm"
           >
             + Add Product
-          </button>
-        </header>
+          </button></AdminPageHeader>
+        <ProductCsvImport onComplete={()=>void loadData()}/>
 
         {categories.length === 0 && !loading && (
           <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
@@ -345,28 +348,7 @@ export default function AdminProductsPage() {
           </div>
         )}
 
-        <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-            <p className="text-sm text-gray-500">Total Products</p>
-            <p className="mt-2 text-3xl font-bold text-[#1B4332]">
-              {products.length}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-            <p className="text-sm text-gray-500">Active Products</p>
-            <p className="mt-2 text-3xl font-bold text-green-700">
-              {activeCount}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-            <p className="text-sm text-gray-500">Inactive Products</p>
-            <p className="mt-2 text-3xl font-bold text-gray-500">
-              {inactiveCount}
-            </p>
-          </div>
-        </section>
+        <section className="mb-6 grid gap-4 sm:grid-cols-3"><AdminStatCard title="Total Products" value={products.length} tone={0}/><AdminStatCard title="Active Products" value={activeCount} tone={1}/><AdminStatCard title="Inactive Products" value={inactiveCount} tone={5}/></section>
 
         {error && !modalOpen && (
           <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -437,7 +419,7 @@ export default function AdminProductsPage() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[850px] text-left text-sm">
-                <thead className="bg-[#F7F7F1] text-xs uppercase tracking-wide text-gray-500">
+                <thead className="bg-[#F7F8F2] text-xs uppercase tracking-wide text-gray-500">
                   <tr>
                     <th className="px-5 py-4">Product</th>
                     <th className="px-5 py-4">Category</th>
@@ -474,7 +456,7 @@ export default function AdminProductsPage() {
                               {product.name}
                             </p>
                             <p className="mt-1 max-w-xs truncate text-xs text-gray-500">
-                              {product.description || "No description"}
+                              {product.sku ?? "No SKU"} · {product.description || "No description"}
                             </p>
                           </div>
                         </div>
@@ -572,7 +554,7 @@ export default function AdminProductsPage() {
                   </h2>
 
                   <p className="mt-1 text-sm text-gray-500">
-                    Enter detailed product information in English and Sinhala.
+                    Write product information in English. Customers can translate it using Google Translate.
                   </p>
                 </div>
 
@@ -594,6 +576,17 @@ export default function AdminProductsPage() {
               )}
 
               <form onSubmit={saveProduct} className="space-y-5">
+                <label className="block text-sm font-medium text-gray-700">
+                  SKU
+                  <input
+                    readOnly
+                    className={`mt-2 ${inputClass} bg-gray-50 text-gray-500`}
+                    value={editingId ? form.sku : "Assigned automatically on save"}
+                  />
+                  <span className="mt-1 block text-xs text-gray-500">
+                    {editingId ? "SKU and category are locked." : "A unique SKU is generated for the selected category."}
+                  </span>
+                </label>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <label className="block text-sm font-medium text-gray-700">
                     Product Name *
@@ -613,6 +606,7 @@ export default function AdminProductsPage() {
                     <select
                       required
                       className={`mt-2 ${inputClass}`}
+                      disabled={!!editingId || saving}
                       value={form.categoryId}
                       onChange={(event) =>
                         updateField("categoryId", event.target.value)
@@ -649,7 +643,7 @@ export default function AdminProductsPage() {
                         required
                         type="number"
                         min="0"
-                        max="1000000"
+                        max={MAX_MANUAL_STOCK}
                         step="1"
                         className={`mt-2 ${inputClass}`}
                         value={form.stock}
@@ -673,79 +667,14 @@ export default function AdminProductsPage() {
                     />
                   </label>
 
-                  <label className="block text-sm font-medium text-gray-700 sm:col-span-2">
-                    Product Description (Sinhala & English)
-                    <textarea
-                      rows={10}
-                      maxLength={10000}
-                      className={`mt-2 ${inputClass} min-h-64 resize-y leading-7`}
-                      placeholder={`Write the Sinhala description here...
-
-Write the English description here...
-
-Recommended details:
-• Product overview and key features
-• Ingredients and product composition
-• Product size or net weight
-• Recommended usage and preparation
-• Storage instructions and shelf-life information
-• Packaging and other relevant details
-
-Use accurate, verified product information in both languages.`}
-                      value={form.description}
-                      onChange={(event) =>
-                        updateField("description", event.target.value)
-                      }
+                  <div className="min-w-0 sm:col-span-2">
+                    <ProductDetailsEditor
+                      source={form}
+                      onSourceChange={updateField}
+                      disabled={saving}
                     />
-                    <div className="mt-2 flex flex-col gap-1 text-xs text-gray-500 sm:flex-row sm:items-center sm:justify-between">
-                      <span>
-                        Supports Sinhala and English. Maximum 10,000 characters.
-                      </span>
-                      <span className="font-medium tabular-nums">
-                        {form.description.length.toLocaleString()} / 10,000
-                        characters
-                      </span>
-                    </div>
-                  </label>
+                  </div>
 
-                  <label className="block text-sm font-medium text-gray-700 sm:col-span-2">
-                    Ingredients
-                    <textarea
-                      rows={4}
-                      maxLength={5000}
-                      className={`mt-2 ${inputClass} resize-y leading-7`}
-                      placeholder={`Ingredients (English):
-
-අමුද්‍රව්‍ය (සිංහල):`}
-                      value={form.ingredients}
-                      onChange={(event) =>
-                        updateField("ingredients", event.target.value)
-                      }
-                    />
-                    <span className="mt-1 block text-right text-xs text-gray-500">
-                      {form.ingredients.length.toLocaleString()} / 5,000
-                      characters
-                    </span>
-                  </label>
-
-                  <label className="block text-sm font-medium text-gray-700 sm:col-span-2">
-                    Usage Instructions
-                    <textarea
-                      rows={4}
-                      maxLength={5000}
-                      className={`mt-2 ${inputClass} resize-y leading-7`}
-                      placeholder={`How to use (English):
-
-භාවිතා කරන ආකාරය (සිංහල):`}
-                      value={form.usage}
-                      onChange={(event) =>
-                        updateField("usage", event.target.value)
-                      }
-                    />
-                    <span className="mt-1 block text-right text-xs text-gray-500">
-                      {form.usage.length.toLocaleString()} / 5,000 characters
-                    </span>
-                  </label>
                 </div>
 
                 {editingId && (
@@ -755,12 +684,12 @@ Use accurate, verified product information in both languages.`}
                   </p>
                 )}
 
-                <div className="flex flex-col-reverse gap-3 border-t border-gray-100 pt-5 sm:flex-row sm:justify-end">
+                <div className="flex flex-wrap justify-center gap-3 border-t border-gray-100 pt-5">
                   <button
                     type="button"
                     disabled={saving}
                     onClick={() => setModalOpen(false)}
-                    className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                    className="border border-gray-200 font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 inline-flex w-[160px] max-w-full min-h-11 sm:min-h-10 items-center justify-center rounded-md px-4 py-2 text-sm"
                   >
                     Cancel
                   </button>
@@ -768,7 +697,7 @@ Use accurate, verified product information in both languages.`}
                   <button
                     type="submit"
                     disabled={saving || categories.length === 0}
-                    className="rounded-xl bg-[#1B4332] px-5 py-3 text-sm font-semibold text-white hover:bg-[#367653] disabled:opacity-50"
+                    className="bg-[#1B4332] font-semibold text-white hover:bg-[#367653] disabled:opacity-50 inline-flex w-[160px] max-w-full min-h-11 sm:min-h-10 items-center justify-center rounded-md px-4 py-2 text-sm"
                   >
                     {saving
                       ? "Saving..."

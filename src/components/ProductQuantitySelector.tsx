@@ -25,9 +25,9 @@ export default function ProductQuantitySelector({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-center gap-3 max-[400px]:grid max-[400px]:grid-cols-2 max-[400px]:items-stretch">
       <div
-        className="flex items-center overflow-hidden rounded-md border"
+        className="flex items-center overflow-hidden rounded-md border max-[400px]:col-span-2 max-[400px]:w-fit"
         style={{ borderColor: "var(--color-line)" }}
       >
         <button
@@ -57,12 +57,12 @@ export default function ProductQuantitySelector({
       <BuyNowButton
         product={product}
         quantity={quantity}
-        className="flex-1 py-3 text-sm"
+        className="flex-1 py-3 text-sm max-[400px]:min-h-11 max-[400px]:min-w-0 max-[400px]:whitespace-nowrap max-[400px]:px-2"
       />
 
       <button
         onClick={handleAddToCart}
-        className="flex flex-1 items-center justify-center gap-2 rounded-md py-3 text-sm font-semibold transition-colors"
+        className="flex flex-1 items-center justify-center gap-2 rounded-md py-3 text-sm font-semibold transition-colors max-[400px]:min-h-11 max-[400px]:min-w-0 max-[400px]:gap-1.5 max-[400px]:whitespace-nowrap max-[400px]:px-2"
         style={{
           background: added ? "var(--color-brand)" : "transparent",
           color: added ? "#fff" : "var(--color-brand)",
@@ -71,12 +71,12 @@ export default function ProductQuantitySelector({
       >
         {added ? (
           <>
-            <Check size={16} />
+            <Check size={16} className="max-[400px]:shrink-0" />
             Added to Cart
           </>
         ) : (
           <>
-            <ShoppingCart size={16} />
+            <ShoppingCart size={16} className="max-[400px]:shrink-0" />
             Add to Cart
           </>
         )}
