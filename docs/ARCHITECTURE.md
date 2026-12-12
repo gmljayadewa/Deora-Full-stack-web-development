@@ -22,7 +22,8 @@
 ```text
 Customer checkout -> POST /api/orders -> requireAuth
   -> validate items and method -> read authoritative product prices
-  -> Prisma transaction: decrement inventory + create order/items/payment
+  -> Prisma transaction: claim unique order key + create order/items/payment
+  -> conditional inventory decrements + queued notifications
   -> return order ID and total
 ```
 

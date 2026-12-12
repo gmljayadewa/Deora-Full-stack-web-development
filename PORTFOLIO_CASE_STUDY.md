@@ -2,53 +2,41 @@
 
 ## Project summary
 
-**Deora** is a full-stack e-commerce platform developed for a Sri Lankan dry foods and beverages storefront. The application combines a customer-facing shop with server-side order processing, inventory management, authentication and administrative workflows.
+Deora is a full-stack e-commerce application developed for a Sri Lankan dry foods and beverages business.
 
-**Role:** Full-stack development and engineering hardening
-**Stack:** Next.js, React, TypeScript, Tailwind CSS, Prisma, PostgreSQL/Neon, Vercel
-**Repository:** https://github.com/gmljayadewa/Deora-Full-stack-web-development
+- **Storefront:** [deora.store](https://www.deora.store)
+- **Repository:** [Deora Full-stack web development](https://github.com/gmljayadewa/Deora-Full-stack-web-development)
+- **Stack:** Next.js, TypeScript, React, Tailwind CSS, Prisma, PostgreSQL and Vercel.
 
-## The challenge
+## Problem and implementation
 
-Building an online shop requires more than product cards: prices must be trustworthy, inventory must not go negative, only authorized users should access administrative functions, and payment events can arrive late or more than once.
+An online shop needs more than product listings: the server must own prices, prevent overselling, protect customer data and process repeated requests safely.
 
-## Solution
+| Challenge | Implementation |
+| --- | --- |
+| Price tampering | Read current catalogue prices on the server |
+| Stock consistency | Conditional inventory decrement inside a transaction |
+| Duplicate checkout | Unique per-user idempotency key and request fingerprint |
+| Stale admin permissions | Look up the current role and session version in PostgreSQL |
+| Manual bank payment | Owner-only slip upload and admin verification with payment audit records |
+| Notification failures | Persist email jobs with bounded retries |
 
-I developed a Next.js storefront and API layer with PostgreSQL persistence. The checkout flow validates requested items and calculates prices server-side, while inventory changes and order creation are coordinated using database transactions. Customer authentication uses JWT cookies and a session-version mechanism to invalidate sessions after password resets. Administrative operations use server-side authorization checks.
+Card initiation remains disabled pending further PayHere lifecycle testing. Bank transfers require manual verification.
 
-The checkout supports cash on delivery, bank transfer and WhatsApp. PayHere card payments are separated behind a feature flag while sandbox testing and additional payment lifecycle hardening continue.
+## Verification
 
-## Engineering highlights
+The December 7, 2026 production CI run passed 158 automated tests in 22 files, TypeScript and ESLint. Local cleanup verification passed 165 tests in 24 files, including five PostgreSQL-backed route integration tests for concurrent purchases, duplicate checkout, rollback, cancellation and bank verification. TypeScript, ESLint and the production build also passed.
 
-- Transactional order creation and conditional inventory decrement
-- JWT authentication, admin role verification and session revocation
-- Payment callback signature/amount checks and duplicate-state handling
-- Regression tests for registration, login and authorization scenarios
-- Development/production configuration separation
+Tests exercise selected behavior, not every production scenario. Live deployment and customer usage are separate from these checks.
 
-## Current status and next steps
+## Interview walkthrough
 
-The source includes implementation and automated security tests. Final production readiness still requires environment verification, end-to-end smoke testing, production migration review and stock-release handling for abandoned card payments before enabling live card processing.
+1. Trace checkout from API validation through the Prisma transaction.
+2. Explain why a unique idempotency key is claimed before changing stock.
+3. Explain how a conditional inventory update prevents overselling.
+4. Describe how password reset invalidates old JWT sessions.
+5. Explain how admin bank-slip approval keeps payment and order status consistent.
 
-## CV-ready project entry
+Related source: [order creation](src/app/api/orders/route.ts), [inventory service](src/services/inventory.service.ts), [authorization](src/lib/require-admin.ts), [integration tests](tests/integration/orders.integration.test.ts).
 
-**Deora E-Commerce Platform | Full-Stack Developer**
-Built a full-stack e-commerce application using Next.js, TypeScript, Prisma and PostgreSQL. Implemented customer authentication, role-protected administration, product/cart/order APIs, transactional inventory updates and multiple checkout methods. Added security regression tests and improved payment-state validation and session revocation.
-
-## Interview talking points
-
-1. Trace a checkout request from React UI to the API route, transaction and PostgreSQL.
-2. Explain how the server prevents client-side price tampering.
-3. Show how stock decrements remain conditional and transactional.
-4. Describe JWT session revocation and database-backed role checks.
-5. Explain why payment notifications require signature verification and idempotency.
-
-**Portfolio integrity:** Describe only work you can demonstrate and explain; do not claim production usage statistics or independently audited security without evidence.
-
-## December 2026 Engineering Milestone
-
-Extended the platform with idempotent checkout, bank transfer verification, payment audit records, COD return handling, persistent email notifications, database read retries, product review moderation and a database-backed AI assistant.
-
-Validation evidence: 61 automated tests passed across 7 test files, 17 manual navbar and checkout regression checks passed, TypeScript and ESLint passed, and a local production build succeeded before release cleanup.
-
-The release candidate is awaiting final production verification. These results do not represent complete test coverage or an independent security audit.
+Describe the implementation and your own contribution accurately; distinguish AI-assisted work, tested behavior and unverified production outcomes.

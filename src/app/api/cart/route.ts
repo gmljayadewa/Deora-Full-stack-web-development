@@ -1,25 +1,10 @@
-import { NextResponse } from "next/server";
-import { NextRequest } from "next/server";
-import { requireAuth, authErrorResponse } from "@/lib/require-admin";
+import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/require-admin";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(request: NextRequest) {
   try {
-    //step 1: get the token from cookie
-    const token = request.cookies.get("token")?.value;
-    if (!token) {
-      return NextResponse.json(
-        { message: "Unauthorized - please log in" },
-        { status: 401 },
-      );
-    }
-
-    //step 2:
     const auth = await requireAuth();
-    const authError = authErrorResponse(auth);
-
-    if (authError) return authError;
-
     if ("error" in auth) {
       return NextResponse.json(
         { message: auth.error },
@@ -29,7 +14,6 @@ export async function POST(request: NextRequest) {
 
     const userId = auth.user.id;
 
-    //step 3: get the productId and quantity from the request body.
     const { productId, quantity } = await request.json();
     if (!productId || !quantity || quantity < 1) {
       return NextResponse.json(
@@ -38,14 +22,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    //step 4: upsert cart for this user
     const cart = await prisma.cart.upsert({
       where: { userId },
       update: {},
       create: { userId },
     });
 
-    // step 5: upsert cart item (already in cart? increase qty : add new)
+    // Keep one cart item per product and increase its quantity on repeats.
     const cartItem = await prisma.cartItem.upsert({
       where: { cartId_productId: { cartId: cart.id, productId } },
       update: { quantity: { increment: quantity } },

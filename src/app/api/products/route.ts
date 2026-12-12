@@ -5,7 +5,7 @@ import { productDetailError } from "@/lib/product-details";
 import { requireAdmin, authErrorResponse } from "@/lib/require-admin";
 import { isValidManualStock } from "@/lib/stock-policy";
 
-// GET: public store walata active products witharai
+// Public catalogue includes only active products.
 export async function GET() {
   try {
     const products = await prisma.product.findMany({
@@ -22,13 +22,8 @@ export async function GET() {
   }
 }
 
-// POST: product ekak hadanawa (ADMIN witharai)
+// Create a product (admin only).
 export async function POST(request: Request) {
-  // F01 fix: "proxy eken ADMIN witharai" kiyala comment eka tibba — proxy.ts
-  // eka hari widiyatama run wenawa, eth eke check eka token eke pana `role`
-  // field eka witharak trust kala (database eke role eka pasuwa change
-  // unath, token eka expire wenakan pana access eka tibenawa). Dan ADMIN
-  // decision eka database eken ma check karana me check ekatama dila.
   const auth = await requireAdmin();
   const errorResponse = authErrorResponse(auth);
   if (errorResponse) return errorResponse;
@@ -36,13 +31,20 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return NextResponse.json({ message: "Invalid product data." }, { status: 400 });
+      return NextResponse.json(
+        { message: "Invalid product data." },
+        { status: 400 },
+      );
     }
     const detailError = productDetailError(body);
-    if (detailError) return NextResponse.json({ message: detailError }, { status: 400 });
+    if (detailError)
+      return NextResponse.json({ message: detailError }, { status: 400 });
 
     if (body.sku !== undefined && body.sku !== null && body.sku !== "") {
-      return NextResponse.json({ message: "SKU is generated automatically; leave it blank." }, { status: 400 });
+      return NextResponse.json(
+        { message: "SKU is generated automatically; leave it blank." },
+        { status: 400 },
+      );
     }
     const name = String(body.name ?? "").trim();
     const price = Number(body.price);
@@ -84,11 +86,22 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!["capsules", "nutrition", "kitchen essentials", "tea", "others"].includes(category.name.trim().toLowerCase())) {
-      return NextResponse.json({ message: "This category has no supported SKU prefix." }, { status: 400 });
+    if (
+      ![
+        "capsules",
+        "nutrition",
+        "kitchen essentials",
+        "tea",
+        "others",
+      ].includes(category.name.trim().toLowerCase())
+    ) {
+      return NextResponse.json(
+        { message: "This category has no supported SKU prefix." },
+        { status: 400 },
+      );
     }
 
-    // Nested create: product saha inventory row eka ekama atomic operation eke
+    // Create the product and inventory row atomically.
     const newProduct = await prisma.product.create({
       data: {
         name,
@@ -101,8 +114,14 @@ export async function POST(request: Request) {
         ingredients:
           typeof body.ingredients === "string" ? body.ingredients : "",
         usage: typeof body.usage === "string" ? body.usage : "",
-        safetyInformation: typeof body.safetyInformation === "string" ? body.safetyInformation.trim() || null : null,
-        storageInstructions: typeof body.storageInstructions === "string" ? body.storageInstructions.trim() || null : null,
+        safetyInformation:
+          typeof body.safetyInformation === "string"
+            ? body.safetyInformation.trim() || null
+            : null,
+        storageInstructions:
+          typeof body.storageInstructions === "string"
+            ? body.storageInstructions.trim() || null
+            : null,
         inventory: { create: { quantity: stock } },
       },
       include: { inventory: true },
@@ -110,7 +129,14 @@ export async function POST(request: Request) {
 
     return NextResponse.json(newProduct, { status: 201 });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return NextResponse.json({ message: "SKU already exists" }, { status: 409 });
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    )
+      return NextResponse.json(
+        { message: "SKU already exists" },
+        { status: 409 },
+      );
     console.error("POST /api/products error:", error);
     return NextResponse.json(
       { message: "Failed to create product" },

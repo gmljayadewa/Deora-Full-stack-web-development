@@ -13,16 +13,9 @@ const field =
   "mt-1 block w-full rounded-md border border-[#A4B99B] bg-white px-3 py-2 text-sm outline-none focus:border-[#285B40] focus:ring-1 focus:ring-[#285B40]";
 
 export default function AccountEdit({
-  review,
   profile,
 }: {
-  review?: {
-    itemId: string;
-    rating: number;
-    comment: string;
-    status: string;
-  };
-  profile?: {
+  profile: {
     name: string;
     phone: string | null;
     address: string | null;
@@ -35,8 +28,6 @@ export default function AccountEdit({
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
 
-  const [rating, setRating] = useState(review?.rating ?? 5);
-
   async function save(body: object) {
     if (busy) return;
 
@@ -45,16 +36,13 @@ export default function AccountEdit({
     setSuccess(false);
 
     try {
-      const response = await fetch(
-        review ? "/api/reviews" : "/api/account/profile",
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(body),
+      const response = await fetch("/api/account/profile", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
         },
-      );
+        body: JSON.stringify(body),
+      });
 
       const result = await response.json();
 
@@ -83,25 +71,15 @@ export default function AccountEdit({
 
     const form = new FormData(e.currentTarget);
 
-    void save(
-      review
-        ? {
-            action: "edit",
-            orderItemId: review.itemId,
-            rating,
-            comment: form.get("comment"),
-          }
-        : {
-            name: form.get("name"),
-            phone: form.get("phone"),
-            address: form.get("address"),
-          },
-    );
+    void save({
+      name: form.get("name"),
+      phone: form.get("phone"),
+      address: form.get("address"),
+    });
   }
 
   function startEditing() {
     setMessage("");
-    setRating(review?.rating ?? 5);
     setEditing(true);
   }
 
@@ -122,7 +100,7 @@ export default function AccountEdit({
             disabled={busy}
             onClick={startEditing}
           >
-            {review ? "Edit Review" : "Edit Profile"}
+            Edit Profile
           </button>
         </div>
       )}
@@ -134,102 +112,48 @@ export default function AccountEdit({
           onSubmit={submit}
           className="space-y-4 rounded-lg border border-[#D5DFD0] bg-[#F6F7F2] p-4"
         >
-          <h3 className="font-semibold text-[#285B40]">
-            {review ? "Edit Review" : "Edit Profile"}
-          </h3>
+          <h3 className="font-semibold text-[#285B40]">Edit Profile</h3>
 
-          {review ? (
-            <>
-              <fieldset disabled={busy}>
-                <legend className="text-sm font-medium text-[#285B40]">
-                  Your rating
-                </legend>
+          <label className="block text-sm font-medium text-[#285B40]">
+            Name
+            <input
+              name="name"
+              required
+              minLength={2}
+              maxLength={100}
+              disabled={busy}
+              defaultValue={profile.name}
+              className={field}
+            />
+          </label>
 
-                <div className="mt-2 flex justify-center gap-2">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      aria-label={`${n} stars`}
-                      aria-pressed={rating === n}
-                      onClick={() => setRating(n)}
-                      className={`!border-0 !bg-transparent !p-1 text-3xl transition-transform hover:scale-110 ${
-                        n <= rating ? "!text-amber-500" : "!text-gray-400"
-                      }`}
-                    >
-                      {n <= rating ? "★" : "☆"}
-                    </button>
-                  ))}
-                </div>
+          <label className="block text-sm font-medium text-[#285B40]">
+            Phone
+            <input
+              name="phone"
+              type="tel"
+              maxLength={30}
+              disabled={busy}
+              defaultValue={profile.phone ?? ""}
+              className={field}
+            />
+          </label>
 
-                <p className="mt-1 text-center text-xs text-gray-600">
-                  {rating} out of 5 stars
-                </p>
-              </fieldset>
+          <label className="block text-sm font-medium text-[#285B40]">
+            Address
+            <textarea
+              name="address"
+              maxLength={500}
+              rows={3}
+              disabled={busy}
+              defaultValue={profile.address ?? ""}
+              className={field}
+            />
+          </label>
 
-              <label className="block text-sm font-medium text-[#285B40]">
-                Your review
-                <textarea
-                  name="comment"
-                  required
-                  minLength={10}
-                  maxLength={500}
-                  rows={4}
-                  disabled={busy}
-                  defaultValue={review.comment}
-                  className={field}
-                />
-              </label>
-
-              <p className="text-xs text-gray-600">
-                Changes to rejected or withdrawn reviews do not restore public
-                visibility.
-              </p>
-            </>
-          ) : (
-            <>
-              <label className="block text-sm font-medium text-[#285B40]">
-                Name
-                <input
-                  name="name"
-                  required
-                  minLength={2}
-                  maxLength={100}
-                  disabled={busy}
-                  defaultValue={profile?.name}
-                  className={field}
-                />
-              </label>
-
-              <label className="block text-sm font-medium text-[#285B40]">
-                Phone
-                <input
-                  name="phone"
-                  type="tel"
-                  maxLength={30}
-                  disabled={busy}
-                  defaultValue={profile?.phone ?? ""}
-                  className={field}
-                />
-              </label>
-
-              <label className="block text-sm font-medium text-[#285B40]">
-                Address
-                <textarea
-                  name="address"
-                  maxLength={500}
-                  rows={3}
-                  disabled={busy}
-                  defaultValue={profile?.address ?? ""}
-                  className={field}
-                />
-              </label>
-
-              <p className="text-xs text-gray-600">
-                Your registered email address cannot be changed here.
-              </p>
-            </>
-          )}
+          <p className="text-xs text-gray-600">
+            Your registered email address cannot be changed here.
+          </p>
 
           {/* Equal-size centered form actions */}
 

@@ -3,8 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin, authErrorResponse } from "@/lib/require-admin";
 
 export async function GET() {
-  // F01 fix: database eken ma current role eka check karanawa (token
-  // eke pana role field eka witharak trust karanne na).
   const auth = await requireAdmin();
   const errorResponse = authErrorResponse(auth);
   if (errorResponse) return errorResponse;

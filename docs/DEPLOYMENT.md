@@ -2,6 +2,8 @@
 
 ## Local
 
+Set the development-only `DATABASE_URL` in an ignored `.env` before installing dependencies (Prisma generation runs after install).
+
 ```bash
 npm ci
 npx prisma generate
@@ -17,7 +19,9 @@ npm run dev
 | --- | --- |
 | `DATABASE_URL` | PostgreSQL connection string; **development database locally** |
 | `JWT_SECRET` | JWT signing/verification secret |
-| `AUTH_SECRET` | Present in local configuration; check consuming code before relying on it |
+| `CHECKOUT_ENABLED` | Server-side checkout availability; must be `true` to accept new orders |
+| `CRON_SECRET` | Bearer secret for the notification queue processor |
+| `ADMIN_NOTIFICATION_EMAIL` | Optional administrator notification address |
 | `NEXT_PUBLIC_CARD_PAYMENTS_ENABLED` | `false` in Production; optional `true` for development sandbox |
 | `PAYHERE_MERCHANT_ID` | PayHere merchant identifier |
 | `PAYHERE_MERCHANT_SECRET` | PayHere signature secret |
@@ -42,4 +46,4 @@ Do not publish actual values. The complete list may evolve; inspect `process.env
 4. Independently verify production environment variables and pending migrations.
 5. Merge/promote the reviewed release, monitor logs and confirm rollback path.
 
-**Release status:** Production migration and end-to-end smoke-test results were not provided in the uploaded source archive; do not mark them complete.
+**Release status:** The repository does not verify current deployed environment settings or live production behavior. Review and smoke-test a preview before promoting to production.

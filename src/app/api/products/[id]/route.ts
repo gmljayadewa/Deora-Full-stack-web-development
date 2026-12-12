@@ -8,8 +8,6 @@ export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  // F01 critical fix: middleware eka (proxy.ts) actual widiyata run wune
-  // naha, ewa nisa me route eka open wela tibba. methanama check eka.
   const auth = await requireAdmin();
   const errorResponse = authErrorResponse(auth);
   if (errorResponse) return errorResponse;
@@ -18,12 +16,16 @@ export async function PUT(
     const { id } = await params;
     const body = await request.json();
     if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return NextResponse.json({ message: "Invalid product data." }, { status: 400 });
+      return NextResponse.json(
+        { message: "Invalid product data." },
+        { status: 400 },
+      );
     }
     const detailError = productDetailError(body);
-    if (detailError) return NextResponse.json({ message: detailError }, { status: 400 });
+    if (detailError)
+      return NextResponse.json({ message: detailError }, { status: 400 });
 
-    // Allowlist: body ekama Prisma ta denne na
+    // Allowlist editable product fields.
     const data: Record<string, unknown> = {};
     // Never allow an assigned SKU or its original category to be changed.
     const current = await prisma.product.findUnique({
@@ -31,13 +33,25 @@ export async function PUT(
       select: { sku: true, categoryId: true },
     });
     if (!current) {
-      return NextResponse.json({ message: "Product not found" }, { status: 404 });
+      return NextResponse.json(
+        { message: "Product not found" },
+        { status: 404 },
+      );
     }
     if (body.sku !== undefined && body.sku !== current.sku) {
-      return NextResponse.json({ message: "SKU cannot be changed." }, { status: 409 });
+      return NextResponse.json(
+        { message: "SKU cannot be changed." },
+        { status: 409 },
+      );
     }
-    if (body.categoryId !== undefined && body.categoryId !== current.categoryId) {
-      return NextResponse.json({ message: "Product category is locked to its SKU." }, { status: 409 });
+    if (
+      body.categoryId !== undefined &&
+      body.categoryId !== current.categoryId
+    ) {
+      return NextResponse.json(
+        { message: "Product category is locked to its SKU." },
+        { status: 409 },
+      );
     }
     if (typeof body.name === "string" && body.name.trim())
       data.name = body.name.trim();
@@ -46,8 +60,10 @@ export async function PUT(
     if (typeof body.ingredients === "string")
       data.ingredients = body.ingredients;
     if (typeof body.usage === "string") data.usage = body.usage;
-    if (typeof body.safetyInformation === "string") data.safetyInformation = body.safetyInformation.trim() || null;
-    if (typeof body.storageInstructions === "string") data.storageInstructions = body.storageInstructions.trim() || null;
+    if (typeof body.safetyInformation === "string")
+      data.safetyInformation = body.safetyInformation.trim() || null;
+    if (typeof body.storageInstructions === "string")
+      data.storageInstructions = body.storageInstructions.trim() || null;
     if (typeof body.image === "string") data.image = body.image;
     if (typeof body.isActive === "boolean") data.isActive = body.isActive;
     if (body.price !== undefined) {
@@ -64,12 +80,22 @@ export async function PUT(
       );
     }
 
-    // isActive: true condition eka ain kala, eka nisa inactive product ekak reactivate karanna puluwan
+    // Allow inactive products to be reactivated.
     const updatedProduct = await prisma.product.update({ where: { id }, data });
     return NextResponse.json(updatedProduct, { status: 200 });
   } catch (error: unknown) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return NextResponse.json({ message: "SKU already exists" }, { status: 409 });
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    )
+      return NextResponse.json(
+        { message: "SKU already exists" },
+        { status: 409 },
+      );
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
       return NextResponse.json(
         { message: "Product not found" },
         { status: 404 },
@@ -100,7 +126,10 @@ export async function DELETE(
 
     return new NextResponse(null, { status: 204 });
   } catch (error: unknown) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
       return NextResponse.json(
         { message: "Product not found" },
         { status: 404 },

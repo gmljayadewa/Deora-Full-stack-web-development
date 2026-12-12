@@ -232,7 +232,7 @@ export async function GET() {
             },
           },
         },
-        bankSlip: {select:{status:true}},
+        bankSlip: { select: { status: true } },
         payment: {
           select: {
             method: true,
@@ -254,17 +254,18 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const auth = await requireAuth();
-    const authError = authErrorResponse(auth);
-
-    if (authError) return authError;
 
     if ("error" in auth) {
       return jsonError(auth.error, auth.status);
     }
 
     const userId = auth.user.id;
-    const account = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, emailVerified: true } });
-    if (!account?.emailVerified) return jsonError("Verify your account email before checkout", 403);
+    const account = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true, emailVerified: true },
+    });
+    if (!account?.emailVerified)
+      return jsonError("Verify your account email before checkout", 403);
 
     const key = request.headers.get("Idempotency-Key");
 
@@ -326,7 +327,8 @@ export async function POST(request: NextRequest) {
       return existingOrderResponse(existing, requestHash);
     }
 
-    if (!isCheckoutEnabled()) return jsonError("Checkout is temporarily unavailable", 503);
+    if (!isCheckoutEnabled())
+      return jsonError("Checkout is temporarily unavailable", 503);
 
     // Existing idempotent orders were returned above. Limit new order attempts
     // per authenticated customer, not per IP (shared networks are common).
@@ -334,7 +336,10 @@ export async function POST(request: NextRequest) {
     if (!rateLimit(rateKey, 10, 10 * 60_000)) {
       return NextResponse.json(
         { message: "Too many order attempts. Please try again later." },
-        { status: 429, headers: { "Retry-After": String(getRetryAfterSeconds(rateKey)) } },
+        {
+          status: 429,
+          headers: { "Retry-After": String(getRetryAfterSeconds(rateKey)) },
+        },
       );
     }
 
@@ -374,15 +379,7 @@ export async function POST(request: NextRequest) {
 
     try {
       const order = await prisma.$transaction(async (tx) => {
-        for (const line of lines) {
-          await decrementStock(
-            tx,
-            line.product.id,
-            line.quantity,
-            line.product.name,
-          );
-        }
-
+        // Claim the unique idempotency key before touching inventory.
         const created = await tx.order.create({
           data: {
             userId,
@@ -410,8 +407,22 @@ export async function POST(request: NextRequest) {
             },
           },
         });
+        for (const line of lines) {
+          await decrementStock(
+            tx,
+            line.product.id,
+            line.quantity,
+            line.product.name,
+          );
+        }
+
         await queueOrderEmail(tx, account.email, created.id, "placed");
-        await queueAdminEmail(tx, created.id, "New order", `Total: LKR ${totalAmount.toFixed(2)}\nPayment: ${method}`);
+        await queueAdminEmail(
+          tx,
+          created.id,
+          "New order",
+          `Total: LKR ${totalAmount.toFixed(2)}\nPayment: ${method}`,
+        );
         return created;
       }, TX_OPTIONS);
 

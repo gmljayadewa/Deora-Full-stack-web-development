@@ -6,7 +6,7 @@
 
 ## Stock consistency
 
-`decrementStock()` uses a conditional `updateMany` requiring `quantity >= requested quantity`. The order and stock updates are executed within the same Prisma transaction, preventing partial order creation on a stock failure.
+`decrementStock()` uses a conditional `updateMany` requiring `quantity >= requested quantity`. The order and stock updates are executed within the same Prisma transaction. The order is created first to claim its per-user unique idempotency key. Stock is then conditionally decremented, and any failure rolls back the new order and all stock changes. A concurrent duplicate request returns the saved order when the fingerprint matches.
 
 `restoreStock()` increments stock for items supplied to it. In the PayHere notification route, a failed/cancelled pending card order restores stock in a transaction.
 
@@ -30,6 +30,6 @@ POST /api/payment/notify
 
 - A customer abandoning PayHere without a callback may leave stock reserved; implement or verify pending-payment expiry before enabling live card payments.
 - Chargebacks are logged for manual review, not fully automated.
-- Verify that cancellation of non-card orders correctly restores stock through the admin order-management path.
-- Test concurrent checkout and duplicate/out-of-order webhooks using the development database.
+- Non-card cancellation and concurrent duplicate cancellation are covered by the PostgreSQL integration suite; live operation still requires smoke testing.
+- Concurrent non-card checkout is covered by the PostgreSQL integration suite. Test duplicate/out-of-order card webhooks before enabling live card payments.
 - A successful code review does not prove real PayHere webhook delivery.
