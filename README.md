@@ -6,6 +6,16 @@ A full-stack e-commerce application for a Sri Lankan dry foods and beverages bus
 
 **Stack:** Next.js, TypeScript, React, PostgreSQL (Neon), Prisma and Tailwind CSS.
 
+## Application preview
+
+[![Deora storefront homepage](docs/screenshots/homepage.webp)](https://www.deora.store)
+
+| Product catalogue | Admin dashboard (privacy redacted) |
+| --- | --- |
+| ![Deora product catalogue with search and filters](docs/screenshots/catalogue.webp) | ![Deora admin dashboard with customer and financial details hidden](docs/screenshots/admin-dashboard.png) |
+
+The storefront and catalogue images are live application screenshots. The dashboard preview is based on the original screenshot, with AI-assisted privacy editing to replace customer, order and financial details with placeholders.
+
 ## Features
 
 - Product catalogue, shopping cart and authenticated checkout.
@@ -33,14 +43,6 @@ The backend calculates prices from database records. Order creation claims a uni
 Requirements: Node.js 24, npm and a development-only PostgreSQL database.
 
 Create an ignored `.env` file **before** installing packages; Prisma generation reads `DATABASE_URL`.
-
-```dotenv
-DATABASE_URL=postgresql://user:password@localhost:5432/deora_dev
-JWT_SECRET=replace-with-a-local-secret
-CHECKOUT_ENABLED=true
-NEXT_PUBLIC_CARD_PAYMENTS_ENABLED=false
-APP_URL=http://localhost:3000
-```
 
 ```bash
 npm ci
