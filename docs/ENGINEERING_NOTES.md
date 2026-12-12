@@ -14,11 +14,16 @@
 
 **Why a card-payment feature flag?** Production can expose COD/bank/WhatsApp while card integration remains under sandbox testing; the initiation API also enforces the flag.
 
+**Why claim the checkout key before stock decrement?** Two simultaneous copies of the same request must not compete for the final stock unit. The database uniqueness constraint chooses one transaction; the other can return its saved order. Transaction rollback preserves stock if order creation fails.
+
 ## Known gaps
 
 - No verified automatic expiry/release for abandoned PayHere pending orders.
 - Chargebacks need a manual review workflow.
-- The uploaded archive alone cannot confirm live Vercel environment settings, production migrations or successful customer purchases.
+- Repository checks do not confirm live Vercel settings, production migration state or successful customer purchases.
+- The rate limiter is per process; distributed quotas require a shared store or an upstream gateway.
+- Legacy review tables and the 410 compatibility routes are retained intentionally. Archive/drop tables only after verified migration and retention review.
+- Card initiation has separate validation and lacks the non-card flow’s idempotency guarantees; consolidate shared logic only as part of a tested card lifecycle change.
 - Keep API examples synchronized with actual route code; avoid outdated NextAuth references.
 
 ## Interview explanation framework

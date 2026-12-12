@@ -21,8 +21,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: deora_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     env:
-      DATABASE_URL: postgresql://ci:ci@localhost:5432/deora_ci
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/deora_test
       JWT_SECRET: ci-test-only-not-for-production
       CHECKOUT_ENABLED: 'true'
       NEXT_PUBLIC_CARD_PAYMENTS_ENABLED: 'false'
@@ -54,3 +69,16 @@ jobs:
 
       - name: Automated tests
         run: npx vitest run
+
+      # The integration schema comes from Prisma. Historical data-dependent
+      # migrations still need a separate production-like rehearsal.
+      - name: Prepare disposable PostgreSQL schema
+        run: npx prisma db push
+
+      - name: PostgreSQL integration tests
+        env:
+          DEORA_INTEGRATION_DB_URL: postgresql://ci:ci@127.0.0.1:5432/deora_test
+        run: npm run test:integration
+
+      - name: Production build
+        run: npm run build

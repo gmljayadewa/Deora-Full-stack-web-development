@@ -40,7 +40,7 @@ type Order = {
       name: string;
     };
   }[];
-  bankSlip?: {status:string} | null;
+  bankSlip?: { status: string } | null;
   payment: {
     method: string;
     status: PaymentStatus;
@@ -94,9 +94,9 @@ const readable = (value: string) =>
   value.charAt(0) + value.slice(1).toLowerCase().replaceAll("_", " ");
 
 export default function AdminOrdersPage() {
-  const [editing,setEditing]=useState<string|null>(null);
-  const [reasons, setReasons] = useState<Record<string,string>>({});
-  const [quantities, setQuantities] = useState<Record<string,string>>({});
+  const [editing, setEditing] = useState<string | null>(null);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [orders, setOrders] = useState<Order[]>([]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [search, setSearch] = useState("");
@@ -190,7 +190,7 @@ export default function AdminOrdersPage() {
         orderStatus?: OrderStatus;
         paymentStatus?: PaymentStatus;
         reason?: string;
-        returnQuantities?: Record<string,number>;
+        returnQuantities?: Record<string, number>;
       } = {};
 
       if (orderChanged) {
@@ -198,12 +198,34 @@ export default function AdminOrdersPage() {
       }
 
       if (order.payment?.method === "CASH_ON_DELIVERY") {
-        if (draft.orderStatus === "DELIVERED" && !window.confirm("Confirm courier verified delivery and customer payment?")) return;
-        if (draft.orderStatus === "DELIVERY_FAILED") payload.reason = reasons[order.id] ?? "";
+        if (
+          draft.orderStatus === "DELIVERED" &&
+          !window.confirm(
+            "Confirm courier verified delivery and customer payment?",
+          )
+        )
+          return;
+        if (draft.orderStatus === "DELIVERY_FAILED")
+          payload.reason = reasons[order.id] ?? "";
         if (draft.orderStatus === "RETURNED") {
-          if (order.items.some(item => quantities[item.id] === undefined || quantities[item.id] === "")) throw new Error("Enter inspected sellable quantity for every item, including zero.");
-          if (!window.confirm("Confirm physical receipt and inspected sellable quantities?")) return;
-          payload.returnQuantities = Object.fromEntries(order.items.map(item => [item.id, Number(quantities[item.id])]));
+          if (
+            order.items.some(
+              (item) =>
+                quantities[item.id] === undefined || quantities[item.id] === "",
+            )
+          )
+            throw new Error(
+              "Enter inspected sellable quantity for every item, including zero.",
+            );
+          if (
+            !window.confirm(
+              "Confirm physical receipt and inspected sellable quantities?",
+            )
+          )
+            return;
+          payload.returnQuantities = Object.fromEntries(
+            order.items.map((item) => [item.id, Number(quantities[item.id])]),
+          );
         }
       } else if (paymentChanged) {
         payload.paymentStatus = draft.paymentStatus;
@@ -265,15 +287,20 @@ export default function AdminOrdersPage() {
   return (
     <main className="min-h-screen bg-[#F7F8F2] px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
-        <AdminPageHeader title="Order Management" description="Review customer orders and manage order and payment statuses."><button
+        <AdminPageHeader
+          title="Order Management"
+          description="Review customer orders and manage order and payment statuses."
+        >
+          <button
             type="button"
             onClick={() => void loadOrders()}
             disabled={loading}
             className="inline-flex h-10 items-center justify-center rounded-lg border border-[#D9DFD6] bg-white px-4 text-sm font-semibold text-[#1B4332] shadow-sm hover:bg-[#E8F1EB] disabled:opacity-50"
           >
             {loading ? "Refreshing..." : "↻ Refresh"}
-          </button></AdminPageHeader>
-        <ReportExport type="orders"/>
+          </button>
+        </AdminPageHeader>
+        <ReportExport type="orders" />
 
         <section className="mb-6 grid gap-4 sm:grid-cols-3">
           <SummaryCard
@@ -391,20 +418,34 @@ export default function AdminOrdersPage() {
                     all.indexOf(status) === index &&
                     !(
                       (order.payment?.method === "CARD" &&
-                      (status === "PAID" || status === "FAILED")) ||
-                      (order.payment?.method === "BANK_TRANSFER" && status === "PAID" && paymentStatus !== "PAID")
+                        (status === "PAID" || status === "FAILED")) ||
+                      (order.payment?.method === "BANK_TRANSFER" &&
+                        status === "PAID" &&
+                        paymentStatus !== "PAID")
                     ),
                 );
 
                 const isCod = order.payment?.method === "CASH_ON_DELIVERY";
-                const orderOptions = [order.status, ...orderFlow[order.status]].filter(status => isCod || !["DELIVERY_FAILED", "RETURNING", "RETURNED"].includes(status));
+                const orderOptions = [
+                  order.status,
+                  ...orderFlow[order.status],
+                ].filter(
+                  (status) =>
+                    isCod ||
+                    !["DELIVERY_FAILED", "RETURNING", "RETURNED"].includes(
+                      status,
+                    ),
+                );
 
                 const changed =
                   draft.orderStatus !== order.status ||
                   draft.paymentStatus !== paymentStatus;
 
                 return (
-                  <article key={order.id} className="m-3 rounded-lg border border-[#DFE5DC] bg-white p-5 sm:p-6">
+                  <article
+                    key={order.id}
+                    className="m-3 rounded-lg border border-[#DFE5DC] bg-white p-5 sm:p-6"
+                  >
                     <div className="flex flex-col gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -481,7 +522,10 @@ export default function AdminOrdersPage() {
                           Method: {order.payment?.method ?? "Not recorded"}
                         </p>
 
-                        <details className="mt-4 border-t border-[#E5E6DD] pt-4"><summary className="cursor-pointer text-sm font-semibold text-[#285B40]">View order items</summary>
+                        <details className="mt-4 border-t border-[#E5E6DD] pt-4">
+                          <summary className="cursor-pointer text-sm font-semibold text-[#285B40]">
+                            View order items
+                          </summary>
                           <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#6B756D]">
                             Items
                           </p>
@@ -506,99 +550,177 @@ export default function AdminOrdersPage() {
                           </ul>
                         </details>
 
-                        {order.payment?.method === "BANK_TRANSFER" && order.bankSlip?.status === "PENDING" && <BankSlipForm orderId={order.id} admin onSaved={() => void loadOrders()} />}
-                        <div className="mt-4 flex justify-center gap-2"><button type="button" className="rounded-md border border-[#285B40] px-4 py-2 text-sm text-[#285B40] active:bg-[#285B40] active:text-white" onClick={()=>setEditing(editing===order.id?null:order.id)}>{editing===order.id?"Close Edit":"Edit"}</button></div>{editing===order.id&&<div className="mt-5 space-y-3 border-t border-[#E5E6DD] pt-4">
-                          <div>
-                            <label
-                              htmlFor={`order-${order.id}`}
-                              className="mb-1.5 block text-xs font-semibold text-[#26382D]"
-                            >
-                              Order status
-                            </label>
-
-                            <select
-                              id={`order-${order.id}`}
-                              value={draft.orderStatus}
-                              onChange={(event) =>
-                                updateDraft(
-                                  order.id,
-                                  "orderStatus",
-                                  event.target.value,
-                                )
-                              }
-                              className="h-10 w-full rounded-lg border border-[#D9DFD6] bg-white px-3 text-sm outline-none focus:border-[#367653]"
-                            >
-                              {orderOptions.map((status) => (
-                                <option key={status} value={status}>
-                                  {readable(status)}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          {isCod && <p className="text-sm">Payment after save: {draft.orderStatus === order.status ? paymentStatus : codPaymentTarget(draft.orderStatus, paymentStatus)}</p>}
-                          {isCod && draft.orderStatus === "DELIVERY_FAILED" && order.status !== "DELIVERY_FAILED" && <label className="block text-sm">Delivery failure reason<textarea className="block w-full border rounded p-2" maxLength={500} value={reasons[order.id] ?? ""} onChange={e=>setReasons(old=>({...old,[order.id]:e.target.value}))}/></label>}
-                          {isCod && draft.orderStatus === "RETURNED" && order.status !== "RETURNED" && <div className="space-y-2"><p className="text-sm">Enter physically received, inspected sellable quantities only.</p>{order.items.map(item=><label key={item.id} className="block text-sm">{item.product.name} (max {item.quantity})<input className="block w-full border rounded p-2" type="number" min={0} max={item.quantity} step={1} value={quantities[item.id] ?? ""} onChange={e=>setQuantities(old=>({...old,[item.id]:e.target.value}))}/></label>)}</div>}
-                          {order.payment && !isCod && (
+                        {order.payment?.method === "BANK_TRANSFER" &&
+                          order.bankSlip?.status === "PENDING" && (
+                            <BankSlipForm
+                              orderId={order.id}
+                              admin
+                              onSaved={() => void loadOrders()}
+                            />
+                          )}
+                        <div className="mt-4 flex justify-center gap-2">
+                          <button
+                            type="button"
+                            className="rounded-md border border-[#285B40] px-4 py-2 text-sm text-[#285B40] active:bg-[#285B40] active:text-white"
+                            onClick={() =>
+                              setEditing(editing === order.id ? null : order.id)
+                            }
+                          >
+                            {editing === order.id ? "Close Edit" : "Edit"}
+                          </button>
+                        </div>
+                        {editing === order.id && (
+                          <div className="mt-5 space-y-3 border-t border-[#E5E6DD] pt-4">
                             <div>
                               <label
-                                htmlFor={`payment-${order.id}`}
+                                htmlFor={`order-${order.id}`}
                                 className="mb-1.5 block text-xs font-semibold text-[#26382D]"
                               >
-                                Payment status
+                                Order status
                               </label>
 
                               <select
-                                id={`payment-${order.id}`}
-                                value={draft.paymentStatus}
+                                id={`order-${order.id}`}
+                                value={draft.orderStatus}
                                 onChange={(event) =>
                                   updateDraft(
                                     order.id,
-                                    "paymentStatus",
+                                    "orderStatus",
                                     event.target.value,
                                   )
                                 }
                                 className="h-10 w-full rounded-lg border border-[#D9DFD6] bg-white px-3 text-sm outline-none focus:border-[#367653]"
                               >
-                                {paymentOptions.map((status) => (
+                                {orderOptions.map((status) => (
                                   <option key={status} value={status}>
                                     {readable(status)}
                                   </option>
                                 ))}
                               </select>
                             </div>
-                          )}
 
-                          <button
-                            type="button"
-                            onClick={() => void saveOrder(order)}
-                            disabled={
-                              !changed ||
-                              savingId === order.id ||
-                              savingId !== null
-                            }
-                            className="mx-auto flex items-center justify-center bg-[#1B4332] font-semibold text-white shadow-sm transition hover:bg-[#24563F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B69A5C] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-[#A6B5A9] w-fit max-w-full min-h-11 sm:min-h-10 rounded-lg px-4 py-2 text-sm"
-                          >
-                            {savingId === order.id
-                              ? "Saving..."
-                              : "Save Changes"}
-                          </button>
-
-                          {draft.orderStatus === "CANCELLED" &&
-                            order.status !== "CANCELLED" &&
-                            paymentStatus === "PAID" && (
-                              <p className="text-xs leading-5 text-[#805B1B]">
-                                A paid order must also be marked REFUNDED before
-                                cancellation can succeed.
+                            {isCod && (
+                              <p className="text-sm">
+                                Payment after save:{" "}
+                                {draft.orderStatus === order.status
+                                  ? paymentStatus
+                                  : codPaymentTarget(
+                                      draft.orderStatus,
+                                      paymentStatus,
+                                    )}
                               </p>
                             )}
+                            {isCod &&
+                              draft.orderStatus === "DELIVERY_FAILED" &&
+                              order.status !== "DELIVERY_FAILED" && (
+                                <label className="block text-sm">
+                                  Delivery failure reason
+                                  <textarea
+                                    className="block w-full border rounded p-2"
+                                    maxLength={500}
+                                    value={reasons[order.id] ?? ""}
+                                    onChange={(e) =>
+                                      setReasons((old) => ({
+                                        ...old,
+                                        [order.id]: e.target.value,
+                                      }))
+                                    }
+                                  />
+                                </label>
+                              )}
+                            {isCod &&
+                              draft.orderStatus === "RETURNED" &&
+                              order.status !== "RETURNED" && (
+                                <div className="space-y-2">
+                                  <p className="text-sm">
+                                    Enter physically received, inspected
+                                    sellable quantities only.
+                                  </p>
+                                  {order.items.map((item) => (
+                                    <label
+                                      key={item.id}
+                                      className="block text-sm"
+                                    >
+                                      {item.product.name} (max {item.quantity})
+                                      <input
+                                        className="block w-full border rounded p-2"
+                                        type="number"
+                                        min={0}
+                                        max={item.quantity}
+                                        step={1}
+                                        value={quantities[item.id] ?? ""}
+                                        onChange={(e) =>
+                                          setQuantities((old) => ({
+                                            ...old,
+                                            [item.id]: e.target.value,
+                                          }))
+                                        }
+                                      />
+                                    </label>
+                                  ))}
+                                </div>
+                              )}
+                            {order.payment && !isCod && (
+                              <div>
+                                <label
+                                  htmlFor={`payment-${order.id}`}
+                                  className="mb-1.5 block text-xs font-semibold text-[#26382D]"
+                                >
+                                  Payment status
+                                </label>
 
-                          {order.payment?.method === "CARD" && (
-                            <p className="text-xs leading-5 text-[#6B756D]">
-                              Card payment outcomes are controlled by PayHere.
-                            </p>
-                          )}
-                        </div>}
+                                <select
+                                  id={`payment-${order.id}`}
+                                  value={draft.paymentStatus}
+                                  onChange={(event) =>
+                                    updateDraft(
+                                      order.id,
+                                      "paymentStatus",
+                                      event.target.value,
+                                    )
+                                  }
+                                  className="h-10 w-full rounded-lg border border-[#D9DFD6] bg-white px-3 text-sm outline-none focus:border-[#367653]"
+                                >
+                                  {paymentOptions.map((status) => (
+                                    <option key={status} value={status}>
+                                      {readable(status)}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => void saveOrder(order)}
+                              disabled={
+                                !changed ||
+                                savingId === order.id ||
+                                savingId !== null
+                              }
+                              className="mx-auto flex items-center justify-center bg-[#1B4332] font-semibold text-white shadow-sm transition hover:bg-[#24563F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B69A5C] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-[#A6B5A9] w-fit max-w-full min-h-11 sm:min-h-10 rounded-lg px-4 py-2 text-sm"
+                            >
+                              {savingId === order.id
+                                ? "Saving..."
+                                : "Save Changes"}
+                            </button>
+
+                            {draft.orderStatus === "CANCELLED" &&
+                              order.status !== "CANCELLED" &&
+                              paymentStatus === "PAID" && (
+                                <p className="text-xs leading-5 text-[#805B1B]">
+                                  A paid order must also be marked REFUNDED
+                                  before cancellation can succeed.
+                                </p>
+                              )}
+
+                            {order.payment?.method === "CARD" && (
+                              <p className="text-xs leading-5 text-[#6B756D]">
+                                Card payment outcomes are controlled by PayHere.
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </article>
@@ -631,9 +753,7 @@ function SummaryCard({
     >
       <div>
         <p className="text-sm font-medium">{title}</p>
-        <p className="mt-2 text-3xl font-bold">
-          {value.toLocaleString()}
-        </p>
+        <p className="mt-2 text-3xl font-bold">{value.toLocaleString()}</p>
       </div>
 
       <div
