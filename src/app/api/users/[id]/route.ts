@@ -18,8 +18,6 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  // F01 fix: proxy.ts eken check wenawa kiyala hithagena hitiyata, eka
-  // middleware widiyata run wenne na. Ewa nisa methanama admin check eka.
   const auth = await requireAdmin();
   const errorResponse = authErrorResponse(auth);
   if (errorResponse) return errorResponse;
@@ -56,9 +54,7 @@ export async function PUT(
     const { id } = await params;
     const body = await request.json();
     const { name, phone, address } = body;
-    // role: "ADMIN" eka request body eken ganne na — mass-assignment
-    // vulnerability ekakin (kenek "role":"ADMIN" danna try kalath) wela
-    // gaththe na.
+    // Allowlist editable fields to prevent mass assignment of roles.
 
     const updatedUser = await prisma.user.update({
       where: { id },
@@ -67,7 +63,10 @@ export async function PUT(
     });
     return NextResponse.json(updatedUser, { status: 200 });
   } catch (error: unknown) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
     console.error("PUT /api/users/[id] error:", error);
@@ -92,7 +91,10 @@ export async function DELETE(
     await prisma.user.delete({ where: { id } });
     return new NextResponse(null, { status: 204 });
   } catch (error: unknown) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
       return NextResponse.json({ message: "User not found" }, { status: 404 });
     }
     console.error("DELETE /api/users/[id] error:", error);

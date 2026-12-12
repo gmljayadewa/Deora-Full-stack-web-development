@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth, authErrorResponse } from "@/lib/require-admin";
+import { requireAuth } from "@/lib/require-admin";
 import { prisma, TX_OPTIONS } from "@/lib/prisma";
 import { generatePayHereHash } from "@/lib/payhere";
 import { DELIVERY_FEE } from "@/lib/shipping";
@@ -23,9 +23,6 @@ export async function POST(request: NextRequest) {
     }
 
     const auth = await requireAuth();
-    const authError = authErrorResponse(auth);
-
-    if (authError) return authError;
 
     if ("error" in auth) {
       return NextResponse.json(

@@ -3,11 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin, authErrorResponse } from "@/lib/require-admin";
 import { isValidManualStock } from "@/lib/stock-policy";
 
-// F01 cleanup: me file eke tibba local requireAdmin() eka hari (DB role
-// check karala tibba), eth eka copy-paste kara code ekak unu. Dan
-// /src/lib/require-admin.ts eke SHARED version ekama use karanawa — eka
-// nisa pasuwa fix ekak one unoth, ONE place ekak witharak edit kale madi.
-
 export async function GET() {
   const auth = await requireAdmin();
   const errorResponse = authErrorResponse(auth);

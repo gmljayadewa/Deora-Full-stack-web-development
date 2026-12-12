@@ -1,4 +1,16 @@
-# Deora — Pre-launch Release Notes
+# Deora — Release Notes
+
+## Portfolio cleanup (December 2026)
+
+- Remove unused source files and the unused native bcrypt dependency.
+- Simplify redundant authentication checks, share contact submission logic, and improve formatting and comments without redesigning the storefront.
+- Claim the checkout idempotency key before stock decrement, within the same transaction.
+- Add PostgreSQL-backed integration tests and production build verification to CI.
+- Keep existing review database tables, compatibility endpoints and disabled card flow; no database migration is part of this cleanup.
+
+Local validation on the cleanup checkout: 165 tests across 24 files (including two contact regression tests and five PostgreSQL 16 integration tests), TypeScript, ESLint and production build passed. This is not a live production verification.
+
+## Historical pre-launch release notes (December 2, 2026)
 
 **Date:** 2 December 2026
 **Status:** Release candidate — production verification pending

@@ -10,7 +10,7 @@ const EXPIRY_MS = 60 * 60 * 1000; // 1 hour
 const hashToken = (token: string) =>
   crypto.createHash("sha256").update(token).digest("hex");
 
-// ===== POST: reset link eka email ekata yawanna =====
+// Request a password reset.
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -25,12 +25,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // ==============================
-    // F02 fix: rate limiting
-    // ==============================
-    // IP ekata saha email ekata dekatama limit — kenek repeated requests
-    // ekama email ekata (email-bombing / inbox spam) nattam IP ekakin
-    // godak email try karanawa (enumeration) deken ma mehema wala.
+    // Limit both client and email to reduce reset abuse.
     const ip = getClientIp(request);
     const ipKey = `forgot-password:ip:${ip}`;
     const emailKey = `forgot-password:email:${email}`;
@@ -44,11 +39,7 @@ export async function POST(request: Request) {
         getRetryAfterSeconds(ipKey),
         getRetryAfterSeconds(emailKey),
       );
-      // "why is this safe to say plainly, won't it leak account info?" —
-      // na, me rate-limit check eka database eke user eka balanna KALIN
-      // run wenawa — HAMA email ekatama (exist unath, nathath) ekama
-      // check eka apply wenawa. Eka nisa "too many requests" kiyana eka
-      // itself "me email eka exist wenawada" kiyala help karanne na.
+      // Apply the limit before looking up the account.
       return NextResponse.json(
         { message: "Too many reset requests. Please try again later." },
         { status: 429, headers: { "Retry-After": String(retryAfter) } },
@@ -60,7 +51,7 @@ export async function POST(request: Request) {
     if (user) {
       const token = crypto.randomBytes(32).toString("hex");
 
-      // Hama user ta token ekak witharai: kalin ewa ain karala aluth ekak
+      // Replace existing reset tokens for this user.
       await prisma.$transaction([
         prisma.passwordResetToken.deleteMany({ where: { userId: user.id } }),
         prisma.passwordResetToken.create({
@@ -83,12 +74,12 @@ export async function POST(request: Request) {
           html: `<p>Hi ${user.name},</p><p>Use this link to set a new password (valid for 1 hour):</p><p><a href="${link}">Reset password</a></p><p>If you did not ask for this, you can ignore this email.</p>`,
         });
       } catch (err) {
-        // Email fail unath user ta kiyanne na (account thiyenawada kiyala hint ekak wenawa)
+        // Keep the public response generic even if email delivery fails.
         console.error("Reset email failed:", err);
       }
     }
 
-    // Account thiyenawa nathnam kiyanne na: hama welawema same message
+    // Avoid disclosing whether the account exists.
     return NextResponse.json({
       message:
         "If an account exists for that email, we have sent a reset link.",
@@ -102,7 +93,7 @@ export async function POST(request: Request) {
   }
 }
 
-// ===== PUT: link eken aluth password eka set karanna =====
+// Complete a password reset.
 export async function PUT(request: Request) {
   try {
     const body = await request.json();
@@ -137,27 +128,8 @@ export async function PUT(request: Request) {
 
     const hashed = await bcrypt.hash(newPassword, 10);
 
-    // ==============================
-    // F09 fix: race condition eka
-    // ==============================
-    // "mokada race condition ekak?" — kalin (උඩ code eke) check eka
-    // (findUnique) ekak, pasuwa update eka weradi karala tibbe deyak.
-    // Browser 2k eken (nattam attacker 1ak + real user 1ak) ekama link
-    // eka ekasamana welawaka open karanoth, DEKAMA findUnique eke token
-    // eka "valid" widiyata hambenawa (deken kisima ekak dan delete
-    // karala na nisa) — ewayin DEKAMATA password reset karanna puluwan
-    // wenawa, eka race condition ekak.
-    //
-    // "fix eka mokakda?" — password update karanna KALIN, token row eka
-    // ma CONDITIONALLY delete karanawa ("id ekata saha tokenHash ekata
-    // match wena row ekak dan ithuru welada?" kiyala check karala
-    // witharak delete karanawa). Deken requests dekama athi welawaka
-    // reach unath, Postgres eke row-level lock ekak nisa ONE ekaka
-    // delete eka witharak "count: 1" widiyata success wenawa — anith
-    // eka, eya run wena welawata row eka ALREADY delete wela ithin
-    // "count: 0" widiyata fail wenawa. Eka Inventory service eke stock
-    // deduct karana welawe use karana SAME pattern eka (conditional
-    // update, "F08 - good implementation" kiyala audit eke kiyapu eka).
+    // Atomically consume the reset token before changing the password.
+    // A concurrent request cannot consume the same token twice.
     const result = await prisma.$transaction(async (tx) => {
       const deleted = await tx.passwordResetToken.deleteMany({
         where: {
@@ -168,8 +140,7 @@ export async function PUT(request: Request) {
       });
 
       if (deleted.count !== 1) {
-        // Already consumed by a concurrent request (nattam me athara
-        // delete unath) — password update karanne na.
+        // Another request consumed the token. Do not change the password.
         return { consumed: false as const };
       }
 
@@ -181,7 +152,7 @@ export async function PUT(request: Request) {
         },
       });
 
-      // User ekata thibba wena reset tokens (thiyenawanam) ain karanawa.
+      // Revoke any remaining reset tokens.
       await tx.passwordResetToken.deleteMany({
         where: { userId: record.userId },
       });

@@ -1,109 +1,76 @@
-# Deora — Full-Stack E-Commerce Platform
+# Deora — E-Commerce Platform
 
-A full-stack e-commerce application for a Sri Lankan dry foods and beverages business, built with **Next.js App Router, React, TypeScript, Prisma and PostgreSQL**. It supports product discovery, authenticated checkout, order management, inventory tracking and an administrative workspace.
+A full-stack e-commerce application for a Sri Lankan dry foods and beverages business.
 
-> **Project status:** Active development and release hardening. The repository includes security regression tests and payment integrations; a passing local build does not by itself establish production readiness.
+**Live storefront:** [deora.store](https://www.deora.store)
+
+**Stack:** Next.js, TypeScript, React, PostgreSQL (Neon), Prisma and Tailwind CSS.
 
 ## Features
 
-- Responsive storefront, product catalogue, product detail pages and shopping cart
-- Customer registration, login, email verification and password reset
-- JWT-based authentication using an HTTP-only cookie and database-backed session version checks
-- Checkout with **cash on delivery, bank transfer and WhatsApp** order methods
-- Optional **PayHere card-payment flow**, controlled by an environment flag; sandbox testing should use development credentials
-- Server-side price calculations and transaction-based stock decrements
-- Admin workflows for products, inventory, orders and blog content
-- Blog/vlog content model and AI-related endpoints
-- Automated tests for important authentication and authorization behaviors
+- Product catalogue, shopping cart and authenticated checkout.
+- Registration, email verification, JWT sessions and password reset.
+- Cash on delivery, bank transfer (with protected slip upload and admin verification), and WhatsApp order methods.
+- Server-side price calculation, transactional inventory updates and idempotent order creation.
+- Admin product, inventory, order, review, blog and reporting workflows.
+- Database-backed product assistant and a persistent order email queue.
 
-## Tech stack
-
-| Layer | Technology |
-| --- | --- |
-| Web | Next.js 16 App Router, React 19, TypeScript |
-| Styling | Tailwind CSS 4 |
-| Database | PostgreSQL (Neon), Prisma 7 with PostgreSQL adapter |
-| Authentication | JWT, HTTP-only cookies, bcrypt password hashing |
-| Payments | COD, bank transfer, WhatsApp; optional PayHere integration |
-| Testing | Vitest, TypeScript, ESLint |
-| Hosting | Vercel deployment configuration |
+PayHere card initiation is implemented behind a feature flag and remains disabled by default. Automatic expiry of abandoned card orders and complete card-payment lifecycle verification are still needed before enabling it.
 
 ## Architecture
 
 ```text
-Browser (Next.js / React)
-  |-- Storefront, cart, checkout, admin UI
-  v
-Next.js API route handlers
-  |-- Authentication + role checks
-  |-- Product / cart / order operations
-  |-- Payment initiation + notification
-  |-- Inventory service (transactional updates)
-  v
-Prisma Client + PostgreSQL adapter
-  v
-Neon PostgreSQL
-
-External integrations: PayHere, email/notification services, AI-related services
+Next.js storefront and admin UI
+  -> API routes (validation, authentication, authorization)
+  -> Prisma transactions and inventory service
+  -> PostgreSQL
 ```
 
-## Local setup
+The backend calculates prices from database records. Order creation claims a unique per-user idempotency key, then updates stock within the same transaction. A failed stock update rolls back the order, payment and inventory changes. Admin authorization checks the current database role, not just the JWT claim.
 
-Requirements: Node.js, npm and a **development-only PostgreSQL database**.
+## Local development
+
+Requirements: Node.js 24, npm and a development-only PostgreSQL database.
+
+Create an ignored `.env` file **before** installing packages; Prisma generation reads `DATABASE_URL`.
+
+```dotenv
+DATABASE_URL=postgresql://user:password@localhost:5432/deora_dev
+JWT_SECRET=replace-with-a-local-secret
+CHECKOUT_ENABLED=true
+NEXT_PUBLIC_CARD_PAYMENTS_ENABLED=false
+APP_URL=http://localhost:3000
+```
 
 ```bash
 npm ci
-npx prisma generate
 npm run dev
 ```
 
-Create a local environment file containing the required settings. **Do not commit secrets.** Configure `DATABASE_URL`, `JWT_SECRET`, PayHere credentials (only when testing card payments), and any integrations you use. See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for environment and migration precautions.
-
-**Database migrations:** Review migration history and the target database before running `prisma migrate deploy`. Never point local development or seed commands at the production database by accident.
+Prepare the development database separately. Review the migration history and existing data before applying migrations; do not run development or seed commands against production. See the [deployment guide](docs/DEPLOYMENT.md) and [testing guide](docs/TESTING.md).
 
 ## Quality checks
 
 ```bash
+npx next typegen
 npx tsc --noEmit
-npx vitest run
 npm run lint
+npm test
 npm run build
 ```
 
-The authentication tests were reported passing during the November 2026 development review. Run the commands again for the current checkout before publishing results.
+The [December 7 production CI run](https://github.com/gmljayadewa/Deora-Full-stack-web-development/actions/runs/47799369836) passed 158 tests across 22 files as well as TypeScript and ESLint. Local cleanup verification passed 165 tests across 24 files (including five PostgreSQL integration tests), TypeScript, ESLint and the production build. CI now includes the integration suite and build check. Run `npm run test:integration` against an isolated local `deora_test` database as described in the [testing guide](docs/TESTING.md).
 
-## Card-payment configuration
-
-`NEXT_PUBLIC_CARD_PAYMENTS_ENABLED=false` hides the card option and blocks initiation through `/api/payment/initiate`. Development can set it to `true` with PayHere sandbox credentials. The flag is evaluated at build/runtime according to Next.js environment behavior; confirm the **deployed** Vercel environment, not only local `.env` files.
+These checks do not establish live payment, migration, email delivery or full end-to-end coverage. The production URL is separate from this branch's verification.
 
 ## Documentation
 
-- [API endpoints](API_DOCUMENTATION.md)
-- [Architecture and data flows](docs/ARCHITECTURE.md)
+- [API reference](API_DOCUMENTATION.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Order and payment flow](docs/ORDER_PAYMENT_FLOW.md)
 - [Authentication and security](docs/SECURITY.md)
-- [Orders, payments and inventory](docs/ORDER_PAYMENT_FLOW.md)
-- [Development and deployment](docs/DEPLOYMENT.md)
-- [Testing and release checklist](docs/TESTING.md)
-- [Engineering decisions and known limitations](docs/ENGINEERING_NOTES.md)
+- [Deployment guide](docs/DEPLOYMENT.md)
+- [Testing guide](docs/TESTING.md)
+- [Engineering decisions and limitations](docs/ENGINEERING_NOTES.md)
 - [Portfolio case study](PORTFOLIO_CASE_STUDY.md)
-
-## Repository note
-
-The README and API documentation in the previous snapshot contained unresolved merge markers and outdated NextAuth references. This documentation set replaces those descriptions with a source-aligned overview. Deployment verification, live customer behavior and business impact should not be claimed without independent evidence.
-
-## December 2026 Release Candidate
-
-- Authenticated and idempotent checkout.
-- Bank transfer slip verification and payment audit history.
-- COD delivery failure and inventory return workflows.
-- Persistent customer and admin email notification queue.
-- Database resilience with bounded read retries.
-- Database-backed Deo AI Assistant.
-- Product reviews and admin moderation.
-- Responsive mobile account and navigation improvements.
-
-Local validation: 61 automated tests passed across 7 test files, TypeScript and ESLint passed, and production build succeeded before release cleanup.
-
-Card payments remain disabled. Production migration, notification scheduling and smoke testing remain pending.
-
-See [Release Notes](RELEASE_NOTES.md) for details.
+- [Release notes](RELEASE_NOTES.md)
