@@ -34,23 +34,32 @@ export default async function Reviews() {
     },
   ];
   return (
-    <main className="mx-auto max-w-7xl space-y-5 bg-[#F7F8F2] p-6">
+    <main className="mx-auto max-w-[1600px] px-4 py-7 sm:px-7 lg:px-9 lg:py-9 space-y-5 bg-[#F7F8F2]">
       <AdminPageHeader
         title="Review Management"
         description="Manage all product and website reviews."
       />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <AdminStatCard title="Total reviews" value={rows.length} tone={6} />
-        {(["APPROVED", "PENDING", "REJECTED", "WITHDRAWN"] as const).map(
-          (status, i) => (
-            <AdminStatCard
-              key={status}
-              title={status}
-              value={rows.filter((r) => r.status === status).length}
-              tone={[0, 2, 5, 6][i]}
-            />
-          ),
-        )}
+        <AdminStatCard
+          title="Approved"
+          value={rows.filter((r) => r.status === "APPROVED").length}
+          tone={0}
+        />
+        <AdminStatCard
+          title="Pending"
+          value={rows.filter((r) => r.status === "PENDING").length}
+          tone={2}
+        />
+        <AdminStatCard
+          title="Rejected / Withdrawn"
+          value={
+            rows.filter(
+              (r) => r.status === "REJECTED" || r.status === "WITHDRAWN",
+            ).length
+          }
+          tone={5}
+        />
       </div>
       <nav className="flex flex-wrap gap-3">
         {groups.map((g) => (

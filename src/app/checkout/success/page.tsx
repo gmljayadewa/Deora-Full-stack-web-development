@@ -1,3 +1,4 @@
+import { shippingMethodLabel } from "@/lib/shipping-policy";
 import Link from "next/link";
 import {
   CheckCircle2,
@@ -154,7 +155,9 @@ export default async function CheckoutSuccessPage({
   const itemsSubtotal = order
     ? order.items.reduce((sum, i) => sum + Number(i.price) * i.quantity, 0)
     : 0;
-  const deliveryPaid = order ? Number(order.totalAmount) - itemsSubtotal : 0;
+  const deliveryPaid = order
+    ? order.shippingFee != null ? Number(order.shippingFee) : Number(order.totalAmount) - itemsSubtotal
+    : 0;
 
   const shortId = order ? order.id.slice(-8).toUpperCase() : "";
   const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER;
@@ -222,9 +225,9 @@ export default async function CheckoutSuccessPage({
             ))}
           </ul>
 
-          {deliveryPaid > 0 && (
+          {(order.shippingFee != null || deliveryPaid > 0) && (
             <div className="mt-3 flex justify-between text-sm">
-              <span style={{ color: "var(--color-muted)" }}>Delivery</span>
+              <span style={{ color: "var(--color-muted)" }}>{order.shippingMethod ? shippingMethodLabel(order.shippingMethod) : "Delivery"}</span>
               <span style={{ color: "var(--color-muted)" }}>
                 {formatPrice(deliveryPaid)}
               </span>

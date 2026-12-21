@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { requireAuth } from "@/lib/require-admin";
 import { prisma, TX_OPTIONS } from "@/lib/prisma";
 import { generatePayHereHash } from "@/lib/payhere";
 import { DELIVERY_FEE } from "@/lib/shipping";
+import { enforceShippingMode, legacyShippingSnapshot, resolveZoneOrder } from "@/lib/shipping-server";
+import { parseShippingSelection, ShippingError } from "@/lib/shipping-policy";
+import { formatDeliveryAddress, validateDeliveryAddress } from "@/lib/postal-address";
 import { decrementStock, OutOfStockError } from "@/services/inventory.service";
 import { CARD_PAYMENTS_ENABLED } from "@/lib/features";
 
@@ -45,12 +49,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { shippingAddress, items } = await request.json();
-    if (!shippingAddress) {
+    const { shippingAddress, deliveryAddress, items, shippingSelection: rawSelection } = await request.json();
+    const shippingSelection = rawSelection == null ? null : parseShippingSelection(rawSelection);
+    if (rawSelection != null && !shippingSelection) {
+      return NextResponse.json({ message: "Invalid shipping selection" }, { status: 400 });
+    }
+    const zones = enforceShippingMode(shippingSelection);
+    if (typeof shippingAddress !== "string" || !shippingAddress.trim() || shippingAddress.length > 2000) {
       return NextResponse.json(
         { message: "Shipping Address is required" },
         { status: 400 },
       );
+    }
+
+    let canonicalAddress = shippingAddress.trim();
+    if (shippingSelection) {
+      const result = validateDeliveryAddress(deliveryAddress, shippingSelection.district);
+      if (!result.ok) return NextResponse.json({ message: result.message }, { status: 400 });
+      canonicalAddress = formatDeliveryAddress(result.address);
+    } else if (deliveryAddress != null) {
+      return NextResponse.json({ message: "Delivery settings changed. Refresh checkout." }, { status: 409 });
     }
 
     if (!Array.isArray(items) || items.length === 0) {
@@ -117,14 +135,20 @@ export async function POST(request: NextRequest) {
       (sum, l) => sum + Number(l.product.price) * l.quantity,
       0,
     );
-    const totalAmount = itemsTotal + DELIVERY_FEE;
+    const legacyTotal = itemsTotal + DELIVERY_FEE;
 
     // Creating the order in the database
     let order;
     try {
       order = await prisma.$transaction(async (tx) => {
+        const zoneOrder = zones && shippingSelection
+          ? await resolveZoneOrder(tx, "CARD", [...wanted].map(([productId, quantity]) => ({ productId, quantity })), shippingSelection)
+          : null;
+        const orderLines = zoneOrder?.lines ?? lines;
+        const totalAmount = zoneOrder?.totalAmount ?? legacyTotal;
+        const shipping = zoneOrder?.shipping ?? legacyShippingSnapshot();
         // Stock adu karanna (COD / Bank wage hama method ekatama ekama rule eka)
-        for (const l of lines) {
+        for (const l of orderLines) {
           await decrementStock(tx, l.product.id, l.quantity, l.product.name);
         }
 
@@ -132,10 +156,11 @@ export async function POST(request: NextRequest) {
           data: {
             userId,
             totalAmount,
-            shippingAddress,
+            shippingAddress: canonicalAddress,
+            ...shipping,
             status: "PENDING",
             items: {
-              create: lines.map((l) => ({
+              create: orderLines.map((l) => ({
                 productId: l.product.id,
                 quantity: l.quantity,
                 price: l.product.price,
@@ -150,7 +175,7 @@ export async function POST(request: NextRequest) {
             },
           },
         });
-      }, TX_OPTIONS);
+      }, zones ? { ...TX_OPTIONS, isolationLevel: Prisma.TransactionIsolationLevel.Serializable } : TX_OPTIONS);
     } catch (e) {
       if (e instanceof OutOfStockError) {
         return NextResponse.json({ message: e.message }, { status: 400 });
@@ -158,7 +183,8 @@ export async function POST(request: NextRequest) {
       throw e;
     }
 
-    // Generating the hash and responding
+    // Generate the payment hash from the persisted total.
+    const totalAmount = Number(order.totalAmount);
     const currency = "LKR";
 
     const hash = generatePayHereHash({
@@ -179,6 +205,10 @@ export async function POST(request: NextRequest) {
       hash,
     });
   } catch (error) {
+    if (error instanceof ShippingError) return NextResponse.json({ message: error.message }, { status: error.status });
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+      return NextResponse.json({ message: "Concurrent order conflict. Please retry." }, { status: 503 });
+    }
     console.error("POST /api/payment/initiate error:", error);
     return NextResponse.json(
       { message: "Failed to initiate payment" },

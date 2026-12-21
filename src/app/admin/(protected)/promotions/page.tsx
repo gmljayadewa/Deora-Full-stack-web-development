@@ -1,4 +1,5 @@
 import AdminPageHeader from "@/components/AdminPageHeader";
+import AdminStatCard from "@/components/AdminStatCard";
 import { requireAdmin } from "@/lib/require-admin";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -142,8 +143,9 @@ export default async function Page() {
       orderBy: { title: "asc" },
     }),
   ]);
+  const entries = [lotus, bundle, ...offers];
   return (
-    <main className="mx-auto max-w-7xl space-y-6 bg-[#F7F8F2] p-6">
+    <main className="mx-auto max-w-[1600px] space-y-6 bg-[#F7F8F2] px-4 py-7 sm:px-7 lg:px-9 lg:py-9">
       <AdminPageHeader
         title="Offer Management"
         description="Manage best sellers and special offers."
@@ -155,6 +157,12 @@ export default async function Page() {
           + Add Offer
         </a>
       </AdminPageHeader>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <AdminStatCard title="Promotion Entries" value={entries.length} tone={6} />
+        <AdminStatCard title="Custom Offers" value={offers.length} tone={0} />
+        <AdminStatCard title="Built-in Placements" value={entries.length - offers.length} tone={4} />
+        <AdminStatCard title="With Conditions" value={entries.filter((entry) => Boolean(entry.conditions?.trim())).length} tone={7} />
+      </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Editor id="lotus" label="Best Seller" p={lotus} />
         <Editor id="bundle" label="Special Offer" p={bundle} />
