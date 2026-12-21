@@ -56,7 +56,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         method: "POST",
         credentials: "same-origin",
       });
-      if (!response.ok) throw new Error("Sign out failed");
+      if (!response.ok) throw new Error("Log out failed");
       // A full navigation discards the old client-side router and auth state.
       window.location.replace("/admin/login");
     } catch {
@@ -189,7 +189,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
                 className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#DAE4DC] px-3 text-sm font-semibold text-[#24563F] hover:bg-[#EFF5F0] disabled:opacity-60"
               >
                 <LogOut size={16} aria-hidden="true" />
-                {signingOut ? "Signing out…" : "Sign out"}
+                {signingOut ? "Logging out…" : "Log out"}
               </button>
             </div>
           </div>

@@ -163,6 +163,33 @@ function CheckoutContent() {
 
   const [loading, setLoading] = useState(false);
   const paymentRef = useRef<HTMLDivElement>(null);
+  const deliveryMethodRef = useRef<HTMLFieldSetElement>(null);
+  const addressAutoScrolled = useRef(false);
+
+  const addressReady = zoneMode
+    ? Boolean(formData.postalArea) && validateDeliveryAddress({
+        street: formData.address, province: formData.province, district: formData.district,
+        city: formData.city, postalCode: formData.postalCode, manual: manualPostalArea,
+      }, formData.district).ok
+    : [formData.address, formData.city, formData.postalCode, formData.province].every(value => value.trim());
+
+  function scrollToSection(section: HTMLElement | null) {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    section?.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  }
+
+  function scrollToDeliveryMethod() {
+    scrollToSection(deliveryMethodRef.current);
+  }
+
+  function continueFromAddress() {
+    if (!addressReady) return;
+    addressAutoScrolled.current = true;
+    scrollToSection(zoneMode && method ? deliveryMethodRef.current : paymentRef.current);
+  }
 
   const submittingRef = useRef(false);
 
@@ -530,7 +557,12 @@ function CheckoutContent() {
             </div>
           </div>
 
-          <div>
+          <div onBlur={event => {
+            // Advance only after leaving the completed address section, never during typing.
+            if (!addressAutoScrolled.current && addressReady && !event.currentTarget.contains(event.relatedTarget)) {
+              continueFromAddress();
+            }
+          }}>
             <h2
               className="font-display text-lg font-bold"
               style={{ color: "var(--color-ink)" }}
@@ -694,11 +726,20 @@ function CheckoutContent() {
                 />
               </div>
             </div>
+            <button
+              type="button"
+              disabled={!addressReady}
+              onClick={continueFromAddress}
+              className="mt-4 inline-flex items-center gap-2 rounded-md border border-[#1B4332] px-3 py-2 text-sm font-semibold text-[#1B4332] disabled:opacity-40"
+            >
+              {zoneMode && method ? "Continue to delivery method" : "Continue to payment"}
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
           </div>
 
           {/* ===== ගෙවීම් ක්‍රමය තෝරන කොටස ===== */}
           {/* ref={paymentRef}: ක්‍රමයක් නොතෝරා submit කළාම මෙතැනට scroll වෙනවා */}
-          <div ref={paymentRef}>
+          <div ref={paymentRef} className="scroll-mt-40">
             <h2
               className="font-display text-lg font-bold"
               style={{ color: "var(--color-ink)" }}
@@ -725,6 +766,7 @@ function CheckoutContent() {
                     onChange={() => {
                       setMethod(m);
                       setMethodError("");
+                      if (zoneMode && formData.district) scrollToDeliveryMethod();
                     }}
                     className="mt-1"
                   />
@@ -745,6 +787,15 @@ function CheckoutContent() {
                 </label>
               ))}
             </div>
+            {zoneMode && formData.district && method && !selectedDelivery && (
+              <button
+                type="button"
+                onClick={scrollToDeliveryMethod}
+                className="mt-3 text-sm font-semibold text-[#1B4332] underline underline-offset-4"
+              >
+                Choose delivery method
+              </button>
+            )}
             {methodError && (
               <p className="mt-2 text-sm" style={{ color: "#b91c1c" }}>
                 {methodError}
@@ -752,7 +803,7 @@ function CheckoutContent() {
             )}
           </div>
           {zoneMode && (
-            <fieldset className="space-y-3 rounded-lg border border-gray-200 p-4">
+            <fieldset ref={deliveryMethodRef} className="scroll-mt-40 space-y-3 rounded-lg border border-gray-200 p-4">
               <legend className="px-2 font-semibold text-[#1B4332]">Delivery method</legend>
               {!formData.district || !method ? (
                 <p className="text-sm text-gray-600">Select a district and payment method to see available delivery options.</p>

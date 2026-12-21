@@ -36,7 +36,7 @@ export default function AdminLoginPage() {
           method: "POST",
           credentials: "include",
         });
-        setError("Sign in with an authorised administrator account.");
+        setError("Log in with an authorised administrator account.");
         return;
       }
 
@@ -65,7 +65,7 @@ export default function AdminLoginPage() {
         <h1 className="mt-2 text-3xl font-bold text-[#1b4332]">Admin Login</h1>
 
         <p className="mt-2 text-sm text-gray-500">
-          Sign in with your authorised administrator account.
+          Log in with your authorised administrator account.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-7 space-y-5">
@@ -123,7 +123,7 @@ export default function AdminLoginPage() {
             disabled={loading}
             className="w-full rounded-lg bg-[#1b4332] px-4 py-3 font-semibold text-white transition hover:bg-[#24563f] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? "Signing in..." : "Sign in to Dashboard"}
+            {loading ? "Logging in..." : "Log in"}
           </button>
         </form>
         <p className="mt-6 text-center text-sm text-gray-500">
