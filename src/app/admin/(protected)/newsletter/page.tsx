@@ -33,7 +33,9 @@ export default async function Page({
     Math.max(1, Math.floor(Number(params.page) || 1)),
   );
   const where = { email: { contains: q } };
-  const [rows, total, active, matched] = await Promise.all([
+  // eslint-disable-next-line react-hooks/purity -- Server-side database query requires a request-time cutoff.
+  const recentCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const [rows, total, active, matched, recent] = await Promise.all([
     prisma.newsletterSubscriber.findMany({
       where,
       orderBy: { email: "asc" },
@@ -43,15 +45,19 @@ export default async function Page({
     prisma.newsletterSubscriber.count(),
     prisma.newsletterSubscriber.count({ where: { unsubscribedAt: null } }),
     prisma.newsletterSubscriber.count({ where }),
+    prisma.newsletterSubscriber.count({
+      where: { createdAt: { gte: recentCutoff } },
+    }),
   ]);
   return (
-    <main className="mx-auto max-w-7xl bg-[#F7F8F2] p-6 space-y-4">
+    <main className="mx-auto max-w-[1600px] px-4 py-7 sm:px-7 lg:px-9 lg:py-9 bg-[#F7F8F2] space-y-4">
       <AdminPageHeader title="Newsletter Management" />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
           { label: "Total", value: total, tone: 6 },
           { label: "Active", value: active, tone: 0 },
           { label: "Unsubscribed", value: total - active, tone: 5 },
+          { label: "New (last 30 days)", value: recent, tone: 7 },
         ].map((s) => (
           <AdminStatCard
             key={s.label}

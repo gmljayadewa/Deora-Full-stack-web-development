@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+
 export default function AdminPageHeader({
   title,
   description,
@@ -10,17 +11,14 @@ export default function AdminPageHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="mb-6 rounded-2xl bg-[#BFE5CE] p-5 text-[#20583B] sm:p-6">
-      <Link
-        href="/admin"
-        className="text-sm font-semibold hover:underline focus-visible:ring-2"
-      >
-        ← Back to Dashboard
+    <header className="mb-6 border-b border-[#DDE7DF] pb-5">
+      <Link href="/admin" prefetch={false} className="text-sm font-semibold text-[#397358] hover:underline">
+        ← Overview
       </Link>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
-          {description && <p className="mt-1 text-sm">{description}</p>}
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-[#173C31] sm:text-3xl">{title}</h1>
+          {description && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#5B6E62]">{description}</p>}
         </div>
         {children}
       </div>

@@ -1,12 +1,10 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import PasswordInput from "@/components/PasswordInput";
 
 export default function AdminLoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -42,8 +40,7 @@ export default function AdminLoginPage() {
         return;
       }
 
-      router.replace("/admin");
-      router.refresh();
+      window.location.replace("/admin");
     } catch {
       setError("Connection error. Please try again.");
     } finally {
@@ -52,7 +49,7 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="flex min-h-[75vh] items-center justify-center bg-[#f7f5f0] px-4 py-12">
+    <main className="flex min-h-screen items-center justify-center bg-[#f7f5f0] px-4 py-12">
       <section className="w-full max-w-md rounded-2xl border border-[#e3ded2] bg-white p-7 shadow-sm sm:p-9">
         <Link
           href="/"

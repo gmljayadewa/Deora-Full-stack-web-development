@@ -1,3 +1,5 @@
+import { shippingMethodLabel } from "@/lib/shipping-policy";
+import { safeTrackingUrl } from "@/lib/courier-tracking";
 import Image from "next/image";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
@@ -124,7 +126,7 @@ function field(name: string, value: string) {
   return (
     <div className="min-w-0">
       <dt className="text-xs text-gray-600">{name}</dt>
-      <dd className="mt-1 break-words text-sm font-medium text-gray-800">
+      <dd className="mt-1 whitespace-pre-line break-words text-sm font-medium text-gray-800">
         {value}
       </dd>
     </div>
@@ -253,6 +255,7 @@ export default async function AccountOrders({
       ? await prisma.order.count({ where: { ...own, AND: [actionWhere] } })
       : 0;
   const state = order ? orderState(order) : null;
+  const trackingLink = safeTrackingUrl(order?.trackingUrl);
   return (
     <section className="space-y-3">
       {view === "history" ? (
@@ -544,20 +547,27 @@ export default async function AccountOrders({
                       </li>
                     ))}
                   </ol>
-                  {order.trackingNumber && (
-                    <p className="mt-3 break-all text-sm">
-                      Tracking: {order.trackingNumber}
-                    </p>
-                  )}
-                  {order.courierName && (
-                    <p className="text-sm">Courier: {order.courierName}</p>
-                  )}
-                  {order.estimatedDelivery && (
-                    <p className="text-sm">
-                      Estimated delivery: {date(order.estimatedDelivery)}
-                    </p>
-                  )}
                 </div>
+              )}
+              {order.status !== "CANCELLED" && (order.courierName || order.trackingNumber || order.estimatedDelivery || trackingLink) && (
+                <section className={`${card} space-y-3`}>
+                  <h3 className="font-semibold text-[#194832]">Courier tracking</h3>
+                  <dl className="grid gap-3 sm:grid-cols-2">
+                    {order.courierName && field("Courier", order.courierName)}
+                    {order.trackingNumber && field("Tracking number", order.trackingNumber)}
+                    {order.estimatedDelivery && field(
+                      order.status === "DELIVERED" || order.status === "RETURNED" ? "Recorded estimated delivery" : "Estimated delivery",
+                      date(order.estimatedDelivery),
+                    )}
+                  </dl>
+                  {trackingLink && (
+                    <div>
+                      <a href={trackingLink} target="_blank" rel="noopener noreferrer" className={btn}>Track shipment ↗</a>
+                      <p className="mt-1 break-all text-xs text-gray-600">Opens external courier site: {new URL(trackingLink).hostname}</p>
+                    </div>
+                  )}
+                  <p className="text-xs text-gray-600">Courier details are provided by Deora. Delivery estimates may change.</p>
+                </section>
               )}
               {state && (
                 <section
@@ -673,6 +683,9 @@ export default async function AccountOrders({
               {field("Recipient", order.customerName ?? "Not recorded")}
               {field("Contact number", order.phone ?? "Not recorded")}
               {field("Delivery address", order.shippingAddress)}
+              {order.shippingDistrict && field("District", order.shippingDistrict)}
+              {order.shippingMethod && field("Delivery method", shippingMethodLabel(order.shippingMethod))}
+              {order.shippingWeightGrams != null && field("Package weight", `${order.shippingWeightGrams} g`)}
               {field(
                 "Payment method",
                 label(order.payment?.method ?? "Unknown"),

@@ -1,10 +1,14 @@
 "use client";
 
 import ReportExport from "@/components/ReportExport";
+import Link from "next/link";
+import { canEditTracking, TRACKING_COMPLETED_STATUSES } from "@/lib/courier-tracking";
 import AdminPageHeader from "@/components/AdminPageHeader";
+import AdminStatCard from "@/components/AdminStatCard";
 import { useCallback, useEffect, useState } from "react";
 import BankSlipForm from "@/components/BankSlipForm";
 import { codPaymentTarget } from "@/lib/cod-flow";
+import { shippingMethodLabel } from "@/lib/shipping-policy";
 
 type OrderStatus =
   | "PENDING"
@@ -24,6 +28,12 @@ type Order = {
   customerName: string | null;
   phone: string | null;
   shippingAddress: string;
+  shippingDistrict?: string | null;
+  shippingMethod?: string | null;
+  shippingFee?: string | number | null;
+  shippingWeightGrams?: number | null;
+  courierName?: string | null;
+  trackingNumber?: string | null;
   note: string | null;
   totalAmount: string | number;
   status: OrderStatus;
@@ -284,9 +294,13 @@ export default function AdminOrdersPage() {
     (order) => order.payment?.status === "PAID",
   ).length;
 
+  const deliveredCount = orders.filter(
+    (order) => order.status === "DELIVERED",
+  ).length;
+
   return (
-    <main className="min-h-screen bg-[#F7F8F2] px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
+    <main className="mx-auto max-w-[1600px] px-4 py-7 sm:px-7 lg:px-9 lg:py-9 min-h-screen bg-[#F7F8F2] text-gray-900">
+      <div className="w-full">
         <AdminPageHeader
           title="Order Management"
           description="Review customer orders and manage order and payment statuses."
@@ -302,30 +316,11 @@ export default function AdminOrdersPage() {
         </AdminPageHeader>
         <ReportExport type="orders" />
 
-        <section className="mb-6 grid gap-4 sm:grid-cols-3">
-          <SummaryCard
-            title="Total Orders"
-            value={orders.length}
-            color="border-t-[#1B4332]"
-            iconColor="bg-[#BFE5CE] text-[#20583B]"
-            icon="▤"
-          />
-
-          <SummaryCard
-            title="Pending Orders"
-            value={pendingCount}
-            color="border-t-[#C49A4A]"
-            iconColor="bg-[#FFE0A3] text-[#80540F]"
-            icon="◷"
-          />
-
-          <SummaryCard
-            title="Paid Orders"
-            value={paidCount}
-            color="border-t-[#5875C4]"
-            iconColor="bg-[#BFDDEC] text-[#28566D]"
-            icon="✓"
-          />
+        <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <AdminStatCard title="Total Orders" value={orders.length} tone={6} />
+          <AdminStatCard title="Pending Orders" value={pendingCount} tone={2} />
+          <AdminStatCard title="Paid Orders" value={paidCount} tone={0} />
+          <AdminStatCard title="Delivered Orders" value={deliveredCount} tone={7} />
         </section>
 
         {error && (
@@ -441,13 +436,29 @@ export default function AdminOrdersPage() {
                   draft.orderStatus !== order.status ||
                   draft.paymentStatus !== paymentStatus;
 
+                const needsBankVerification =
+                  order.payment?.method === "BANK_TRANSFER" &&
+                  order.bankSlip?.status === "PENDING";
+                const editAction = (
+                  <button
+                    type="button"
+                    aria-expanded={editing === order.id}
+                    onClick={() =>
+                      setEditing(editing === order.id ? null : order.id)
+                    }
+                    className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-[#285B40] bg-white px-2 py-2 text-center text-sm font-semibold text-[#285B40] transition hover:bg-[#E8F1EB] focus-visible:ring-2 focus-visible:ring-[#367653] focus-visible:ring-offset-2 sm:min-h-10"
+                  >
+                    {editing === order.id ? "Close Edit" : "Edit"}
+                  </button>
+                );
+
                 return (
                   <article
                     key={order.id}
-                    className="m-3 rounded-lg border border-[#DFE5DC] bg-white p-5 sm:p-6"
+                    className="m-3 rounded-lg border border-[#DFE5DC] bg-white p-4 sm:p-5"
                   >
-                    <div className="flex flex-col gap-3">
-                      <div className="min-w-0 flex-1">
+                    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] xl:items-start">
+                      <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="font-mono text-sm font-bold text-[#1B4332]">
                             #{order.id.slice(0, 10)}
@@ -470,7 +481,7 @@ export default function AdminOrdersPage() {
                           </p>
                         )}
 
-                        <p className="mt-3 max-w-xl text-sm leading-6 text-[#6B756D]">
+                        <p className="mt-3 max-w-xl whitespace-pre-line break-words text-sm leading-6 text-[#6B756D]">
                           <span className="font-semibold text-[#26382D]">
                             Address:
                           </span>{" "}
@@ -495,7 +506,7 @@ export default function AdminOrdersPage() {
                         </p>
                       </div>
 
-                      <div className="w-full rounded-xl border border-[#E5E6DD] bg-[#FAFBF8] p-4">
+                      <div className="min-w-0 rounded-xl border border-[#E5E6DD] bg-[#FAFBF8] p-3 sm:p-4">
                         <div className="flex items-center justify-between gap-3">
                           <span className="text-sm text-[#6B756D]">
                             Order total
@@ -521,7 +532,26 @@ export default function AdminOrdersPage() {
                         <p className="mt-2 text-xs text-[#6B756D]">
                           Method: {order.payment?.method ?? "Not recorded"}
                         </p>
+                        {order.shippingFee != null && (
+                          <div className="mt-3 rounded-lg bg-white p-3 text-xs text-[#53675B]">
+                            <p className="font-semibold text-[#173C31]">Delivery: {money(order.shippingFee)}</p>
+                            {order.shippingDistrict && <p>{order.shippingDistrict}</p>}
+                            {order.shippingMethod && <p>{shippingMethodLabel(order.shippingMethod)}</p>}
+                            {order.shippingWeightGrams != null && <p>Package: {order.shippingWeightGrams} g</p>}
+                          </div>
+                        )}
 
+                        {(canEditTracking(order.status) || (TRACKING_COMPLETED_STATUSES as readonly string[]).includes(order.status)) && (
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                            <span className="min-w-0 break-all text-xs text-[#53675B]">
+                              {order.trackingNumber ? `${order.courierName ?? "Courier"} · ${order.trackingNumber}` : "Tracking not recorded"}
+                            </span>
+                            <Link href={`/admin/shipping?order=${encodeURIComponent(order.id)}#courier-tracking`}
+                              className="inline-flex min-h-10 items-center rounded-lg border border-[#285B40] px-3 py-2 text-xs font-semibold text-[#285B40]">
+                              {canEditTracking(order.status) ? "Manage tracking" : "View tracking"}
+                            </Link>
+                          </div>
+                        )}
                         <details className="mt-4 border-t border-[#E5E6DD] pt-4">
                           <summary className="cursor-pointer text-sm font-semibold text-[#285B40]">
                             View order items
@@ -550,27 +580,20 @@ export default function AdminOrdersPage() {
                           </ul>
                         </details>
 
-                        {order.payment?.method === "BANK_TRANSFER" &&
-                          order.bankSlip?.status === "PENDING" && (
-                            <BankSlipForm
-                              orderId={order.id}
-                              admin
-                              onSaved={() => void loadOrders()}
-                            />
-                          )}
-                        <div className="mt-4 flex justify-center gap-2">
-                          <button
-                            type="button"
-                            className="rounded-md border border-[#285B40] px-4 py-2 text-sm text-[#285B40] active:bg-[#285B40] active:text-white"
-                            onClick={() =>
-                              setEditing(editing === order.id ? null : order.id)
-                            }
-                          >
-                            {editing === order.id ? "Close Edit" : "Edit"}
-                          </button>
-                        </div>
+                        {needsBankVerification ? (
+                          <BankSlipForm
+                            orderId={order.id}
+                            admin
+                            adminAction={editAction}
+                            onSaved={() => void loadOrders()}
+                          />
+                        ) : (
+                          <div className="mt-3 w-full max-w-[10.5rem]">
+                            {editAction}
+                          </div>
+                        )}
                         {editing === order.id && (
-                          <div className="mt-5 space-y-3 border-t border-[#E5E6DD] pt-4">
+                          <div className="mt-4 max-w-xl space-y-3 border-t border-[#E5E6DD] pt-3">
                             <div>
                               <label
                                 htmlFor={`order-${order.id}`}
@@ -734,36 +757,6 @@ export default function AdminOrdersPage() {
   );
 }
 
-function SummaryCard({
-  title,
-  value,
-  color,
-  iconColor,
-  icon,
-}: {
-  title: string;
-  value: number;
-  color: string;
-  iconColor: string;
-  icon: string;
-}) {
-  return (
-    <article
-      className={`flex min-h-[130px] items-center justify-between gap-4 rounded-2xl ${color} ${iconColor} p-5 shadow-sm`}
-    >
-      <div>
-        <p className="text-sm font-medium">{title}</p>
-        <p className="mt-2 text-3xl font-bold">{value.toLocaleString()}</p>
-      </div>
-
-      <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl font-bold ${iconColor}`}
-      >
-        {icon}
-      </div>
-    </article>
-  );
-}
 
 function StatusPill({ status }: { status: string }) {
   return (

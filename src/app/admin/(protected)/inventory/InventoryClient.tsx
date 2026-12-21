@@ -4,7 +4,7 @@ import AdminStatCard from "@/components/AdminStatCard";
 import ReportExport from "@/components/ReportExport";
 import AdminPageHeader from "@/components/AdminPageHeader";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MAX_MANUAL_STOCK, isLowStock, isValidManualStock } from "@/lib/stock-policy";
+import { LOW_STOCK_THRESHOLD, MAX_MANUAL_STOCK, isLowStock, isValidManualStock } from "@/lib/stock-policy";
 
 type InventoryProduct = {
   id: string;
@@ -140,8 +140,8 @@ export default function AdminInventoryPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F7F8F2] p-4 text-gray-900 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-7xl space-y-6">
+    <main className="mx-auto max-w-[1600px] px-4 py-7 sm:px-7 lg:px-9 lg:py-9 min-h-screen bg-[#F7F8F2] text-gray-900">
+      <div className="w-full space-y-6">
         <AdminPageHeader title="Inventory Management" description="Enter actual stock. Typical stock is 5–30; larger quantities are allowed. Below 5 requires attention."><button
             type="button"
             onClick={() => void loadInventory()}
@@ -152,7 +152,7 @@ export default function AdminInventoryPage() {
           </button></AdminPageHeader>
         <ReportExport type="inventory"/>
 
-        <section className="mb-6 grid gap-4 sm:grid-cols-3"><AdminStatCard title="Total Products" value={products.length} tone={0}/><AdminStatCard title="Low Stock (1–4)" value={lowStockCount} tone={2}/><AdminStatCard title="Out of Stock" value={outOfStockCount} tone={5}/></section>
+        <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"><AdminStatCard title="Total Products" value={products.length} tone={0}/><AdminStatCard title="Low Stock (1–4)" value={lowStockCount} tone={2}/><AdminStatCard title="Out of Stock" value={outOfStockCount} tone={5}/><AdminStatCard title={`In Stock (${LOW_STOCK_THRESHOLD}+)`} value={products.filter((product) => product.stock >= LOW_STOCK_THRESHOLD).length} tone={7}/></section>
 
         {error && (
           <div
