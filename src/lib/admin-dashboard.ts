@@ -38,3 +38,16 @@ export function paymentSeries(
   }
   return window.days.map((day) => ({ ...day, amount: (totals.get(day.key) ?? 0) / 100 }));
 }
+
+// Use five equal, rounded intervals so daily bars share a readable LKR scale.
+export function paymentChartScale(amounts: readonly number[]) {
+  const intervals = 5;
+  const peak = Math.max(0, ...amounts);
+  const target = peak === 0 ? 200 : Math.max(1, peak / intervals);
+  const magnitude = 10 ** Math.floor(Math.log10(target));
+  const multiplier = [1, 2, 2.5, 5, 10].find((value) => value * magnitude >= target) ?? 10;
+  const step = multiplier * magnitude;
+  const max = step * intervals;
+  const ticks = Array.from({ length: intervals + 1 }, (_, i) => max - i * step);
+  return { max, ticks };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { colomboDayKey, lastSevenColomboDays, paymentSeries } from "./admin-dashboard";
+import { colomboDayKey, lastSevenColomboDays, paymentChartScale, paymentSeries } from "./admin-dashboard";
 
 describe("Admin dashboard payment metrics", () => {
   it("uses Sri Lankan calendar dates across UTC midnight boundaries", () => {
@@ -25,5 +25,31 @@ describe("Admin dashboard payment metrics", () => {
       { paidAt: null, amount: "500" },
     ];
     expect(paymentSeries(range, payments).map(({ amount }) => amount)).toEqual([12.35, 0, 0, 0, 0, 0, 0.30]);
+  });
+});
+
+describe("Payment chart scale", () => {
+  it("rounds the peak up to a readable LKR scale", () => {
+    expect(paymentChartScale([0, 0, 4330])).toEqual({
+      max: 5000,
+      ticks: [5000, 4000, 3000, 2000, 1000, 0],
+    });
+  });
+
+  it("keeps a positive scale when there are no payments", () => {
+    expect(paymentChartScale([0, 0, 0])).toEqual({
+      max: 1000,
+      ticks: [1000, 800, 600, 400, 200, 0],
+    });
+  });
+
+  it("contains small and large payment amounts without clipping", () => {
+    for (const amount of [0.01, 1, 12.35, 12501, 1000000]) {
+      const { max, ticks } = paymentChartScale([0, amount]);
+      expect(max).toBeGreaterThanOrEqual(amount);
+      expect(ticks).toHaveLength(6);
+      expect(ticks[0]).toBe(max);
+      expect(ticks[5]).toBe(0);
+    }
   });
 });
