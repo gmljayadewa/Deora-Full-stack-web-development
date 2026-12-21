@@ -5,7 +5,7 @@ import AdminStatCard from "@/components/AdminStatCard";
 import { prisma } from "@/lib/prisma";
 import { requireAdminPage } from "@/lib/require-admin-page";
 import { LOW_STOCK_THRESHOLD } from "@/lib/stock-policy";
-import { lastSevenColomboDays, paymentSeries } from "@/lib/admin-dashboard";
+import { lastSevenColomboDays, paymentChartScale, paymentSeries } from "@/lib/admin-dashboard";
 
 export const dynamic = "force-dynamic";
 
@@ -90,7 +90,7 @@ export default async function AdminDashboardPage() {
 
   const trend = paymentSeries(week, weekPayments.map(({ paidAt, amount }) => ({ paidAt, amount: amount.toFixed(2) })));
   const weekTotal = trend.reduce((sum, day) => sum + Math.round(day.amount * 100), 0) / 100;
-  const chartMax = Math.max(1, ...trend.map(({ amount }) => amount));
+  const { max: chartMax, ticks: chartTicks } = paymentChartScale(trend.map(({ amount }) => amount));
   const cards = [
     { label: "Payments received", value: money(paidPayments._sum.amount?.toFixed(2) ?? "0"), tone: 0 },
     { label: "Total orders", value: totalOrders.toLocaleString("en-LK"), tone: 6 },
@@ -123,21 +123,45 @@ export default async function AdminDashboardPage() {
             </div>
             <p className="text-xl font-bold tabular-nums text-[#20583B]">{money(weekTotal)}</p>
           </div>
-          <div className="mt-6 grid grid-cols-7 gap-2 sm:gap-4" aria-label="Daily paid amounts">
-            {trend.map((day, i) => (
-              <div key={day.key} className="flex min-w-0 flex-col items-center gap-2">
-                <div className="flex h-36 w-full items-end justify-center rounded-md bg-[#F4F7F5] sm:h-44" title={day.key + ": " + money(day.amount)}>
+          <div className="mt-7 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 sm:gap-x-3" aria-label="Daily paid amounts">
+            <div className="relative h-36 min-w-8 sm:h-44" aria-hidden="true">
+              {chartTicks.map((tick) => (
+                <span
+                  key={tick}
+                  className="absolute right-0 -translate-y-1/2 whitespace-nowrap text-[10px] font-medium tabular-nums text-[#64766B] sm:text-xs"
+                  style={{ top: (1 - tick / chartMax) * 100 + "%" }}
+                >
+                  {compactAmount(tick)}
+                </span>
+              ))}
+            </div>
+            <div className="relative min-w-0">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-36 sm:h-44" aria-hidden="true">
+                {chartTicks.map((tick) => (
                   <div
-                    aria-hidden="true"
-                    className={"w-3/5 max-w-[52px] rounded-t-md " + (i === 6 ? "bg-[#20583B]" : "bg-[#90B89E]")}
-                    style={{ height: (day.amount / chartMax * 100) + "%" }}
+                    key={tick}
+                    className={"absolute inset-x-0 border-t " + (tick === 0 ? "border-[#B6C9BC]" : "border-dashed border-[#DDE7DF]")}
+                    style={{ top: (1 - tick / chartMax) * 100 + "%" }}
                   />
-                </div>
-                <span className="text-xs font-semibold tabular-nums text-[#20583B]" aria-hidden="true">{compactAmount(day.amount)}</span>
-                <span className="text-xs font-medium text-[#52665A]">{day.label}</span>
-                <span className="sr-only">{day.key}: {money(day.amount)}</span>
+                ))}
               </div>
-            ))}
+              <div className="relative grid grid-cols-7 gap-1 sm:gap-3">
+                {trend.map((day, i) => (
+                  <div key={day.key} className="flex min-w-0 flex-col items-center gap-2">
+                    <div className="flex h-36 w-full items-end justify-center sm:h-44" title={day.key + ": " + money(day.amount)}>
+                      <div
+                        aria-hidden="true"
+                        className={"w-3/5 max-w-[52px] rounded-t-md " + (i === 6 ? "bg-[#20583B]" : "bg-[#90B89E]")}
+                        style={{ height: (day.amount / chartMax * 100) + "%" }}
+                      />
+                    </div>
+                    <span className="text-[10px] font-semibold tabular-nums text-[#20583B] sm:text-xs" aria-hidden="true">{compactAmount(day.amount)}</span>
+                    <span className="text-[10px] font-medium text-[#52665A] sm:text-xs">{day.label}</span>
+                    <span className="sr-only">{day.key}: {money(day.amount)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
           <p className="mt-4 text-xs leading-relaxed text-[#64766B]">Includes payments currently marked PAID, including today so far. Refunded records are excluded.</p>
         </section>
