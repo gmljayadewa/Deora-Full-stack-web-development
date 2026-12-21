@@ -1,12 +1,10 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import PasswordInput from "@/components/PasswordInput";
 
 export default function AdminLoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -38,12 +36,11 @@ export default function AdminLoginPage() {
           method: "POST",
           credentials: "include",
         });
-        setError("Sign in with an authorised administrator account.");
+        setError("Log in with an authorised administrator account.");
         return;
       }
 
-      router.replace("/admin");
-      router.refresh();
+      window.location.replace("/admin");
     } catch {
       setError("Connection error. Please try again.");
     } finally {
@@ -52,7 +49,7 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="flex min-h-[75vh] items-center justify-center bg-[#f7f5f0] px-4 py-12">
+    <main className="flex min-h-screen items-center justify-center bg-[#f7f5f0] px-4 py-12">
       <section className="w-full max-w-md rounded-2xl border border-[#e3ded2] bg-white p-7 shadow-sm sm:p-9">
         <Link
           href="/"
@@ -68,7 +65,7 @@ export default function AdminLoginPage() {
         <h1 className="mt-2 text-3xl font-bold text-[#1b4332]">Admin Login</h1>
 
         <p className="mt-2 text-sm text-gray-500">
-          Sign in with your authorised administrator account.
+          Log in with your authorised administrator account.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-7 space-y-5">
@@ -126,7 +123,7 @@ export default function AdminLoginPage() {
             disabled={loading}
             className="w-full rounded-lg bg-[#1b4332] px-4 py-3 font-semibold text-white transition hover:bg-[#24563f] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? "Signing in..." : "Sign in to Dashboard"}
+            {loading ? "Logging in..." : "Log in"}
           </button>
         </form>
         <p className="mt-6 text-center text-sm text-gray-500">

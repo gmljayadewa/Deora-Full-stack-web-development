@@ -329,8 +329,8 @@ export default function AdminProductsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F7F8F2] px-4 py-8 text-gray-900 sm:px-6 lg:px-10">
-      <div className="mx-auto max-w-7xl">
+    <main className="mx-auto max-w-[1600px] px-4 py-7 sm:px-7 lg:px-9 lg:py-9 min-h-screen bg-[#F7F8F2] text-gray-900">
+      <div className="w-full">
         <AdminPageHeader title="Product Management" description="Manage products, pricing, descriptions and store visibility."><button
             type="button"
             onClick={openAddModal}
@@ -348,7 +348,7 @@ export default function AdminProductsPage() {
           </div>
         )}
 
-        <section className="mb-6 grid gap-4 sm:grid-cols-3"><AdminStatCard title="Total Products" value={products.length} tone={0}/><AdminStatCard title="Active Products" value={activeCount} tone={1}/><AdminStatCard title="Inactive Products" value={inactiveCount} tone={5}/></section>
+        <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"><AdminStatCard title="Total Products" value={products.length} tone={0}/><AdminStatCard title="Active Products" value={activeCount} tone={1}/><AdminStatCard title="Inactive Products" value={inactiveCount} tone={5}/><AdminStatCard title="Categories" value={categories.length} tone={6}/></section>
 
         {error && !modalOpen && (
           <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">

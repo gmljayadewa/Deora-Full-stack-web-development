@@ -9,6 +9,9 @@ import {
   authErrorResponse,
 } from "@/lib/require-admin";
 import { DELIVERY_FEE } from "@/lib/shipping";
+import { enforceShippingMode, legacyShippingSnapshot, resolveZoneOrder } from "@/lib/shipping-server";
+import { parseShippingSelection, ShippingError, type ShippingSelection } from "@/lib/shipping-policy";
+import { formatDeliveryAddress, validateDeliveryAddress } from "@/lib/postal-address";
 import { decrementStock, OutOfStockError } from "@/services/inventory.service";
 
 import { isCheckoutEnabled } from "@/lib/checkout-availability";
@@ -37,6 +40,7 @@ type OrderPayload = {
   phone: string | null;
   note: string | null;
   items: OrderItemInput[];
+  shippingSelection: ShippingSelection | null;
 };
 
 type SavedOrder = {
@@ -109,6 +113,20 @@ function validatePayload(
     };
   }
 
+  const shippingSelection = body.shippingSelection == null ? null : parseShippingSelection(body.shippingSelection);
+  if (body.shippingSelection != null && !shippingSelection) {
+    return { ok: false, message: "Invalid shipping selection" };
+  }
+  // Bind the actual stored address to the same district used for pricing.
+  // Only the legacy flat-rate checkout accepts the original address string.
+  let shippingAddress = body.shippingAddress.trim();
+  if (shippingSelection) {
+    const result = validateDeliveryAddress(body.deliveryAddress, shippingSelection.district);
+    if (!result.ok) return { ok: false, message: result.message };
+    shippingAddress = formatDeliveryAddress(result.address);
+  } else if (body.deliveryAddress != null) {
+    return { ok: false, message: "Delivery settings changed. Refresh checkout." };
+  }
   const customerName = optionalText(body.customerName, 200);
   const phone = optionalText(body.phone, 50);
   const note = optionalText(body.note, 2000);
@@ -180,7 +198,8 @@ function validatePayload(
     ok: true,
     payload: {
       paymentMethod: body.paymentMethod as keyof typeof METHOD_MAP,
-      shippingAddress: body.shippingAddress.trim(),
+      shippingSelection,
+      shippingAddress,
       customerName,
       phone,
       note,
@@ -310,6 +329,7 @@ export async function POST(request: NextRequest) {
       phone: payload.phone,
       note: payload.note,
       items: payload.items,
+      ...(payload.shippingSelection ? { shippingSelection: payload.shippingSelection } : {}),
     });
 
     const lookup = {
@@ -343,6 +363,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const zones = enforceShippingMode(payload.shippingSelection);
     const products = await prisma.product.findMany({
       where: {
         id: {
@@ -375,10 +396,18 @@ export async function POST(request: NextRequest) {
       0,
     );
 
-    const totalAmount = itemsTotal + DELIVERY_FEE;
+    const legacyTotal = itemsTotal + DELIVERY_FEE;
 
     try {
       const order = await prisma.$transaction(async (tx) => {
+        // Zone orders re-read product weights/prices and eligible rates within
+        // the same transaction as the order and stock update.
+        const zoneOrder = zones && payload.shippingSelection
+          ? await resolveZoneOrder(tx, payload.paymentMethod, payload.items, payload.shippingSelection)
+          : null;
+        const orderLines = zoneOrder?.lines ?? lines;
+        const totalAmount = zoneOrder?.totalAmount ?? legacyTotal;
+        const shipping = zoneOrder?.shipping ?? legacyShippingSnapshot();
         // Claim the unique idempotency key before touching inventory.
         const created = await tx.order.create({
           data: {
@@ -390,9 +419,10 @@ export async function POST(request: NextRequest) {
             note: payload.note,
             totalAmount,
             shippingAddress: payload.shippingAddress,
+            ...shipping,
             status: "PENDING",
             items: {
-              create: lines.map((line) => ({
+              create: orderLines.map((line) => ({
                 productId: line.product.id,
                 quantity: line.quantity,
                 price: line.product.price,
@@ -407,7 +437,7 @@ export async function POST(request: NextRequest) {
             },
           },
         });
-        for (const line of lines) {
+        for (const line of orderLines) {
           await decrementStock(
             tx,
             line.product.id,
@@ -424,7 +454,7 @@ export async function POST(request: NextRequest) {
           `Total: LKR ${totalAmount.toFixed(2)}\nPayment: ${method}`,
         );
         return created;
-      }, TX_OPTIONS);
+      }, zones ? { ...TX_OPTIONS, isolationLevel: Prisma.TransactionIsolationLevel.Serializable } : TX_OPTIONS);
 
       return NextResponse.json({
         orderId: order.id,
@@ -462,6 +492,7 @@ export async function POST(request: NextRequest) {
       throw error;
     }
   } catch (error) {
+    if (error instanceof ShippingError) return jsonError(error.message, error.status);
     console.error("POST /api/orders error:", error);
 
     return jsonError("Failed to place order", 500);

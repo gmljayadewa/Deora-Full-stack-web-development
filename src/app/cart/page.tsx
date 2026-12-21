@@ -4,7 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Minus, Plus, Trash2, ArrowRight, ShoppingCart } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
-import { DELIVERY_FEE } from '../../lib/shipping';
+import { useShippingConfig } from '@/hooks/useShippingConfig';
 
 function formatPrice(value: number): string {
   return `Rs. ${value.toLocaleString('en-LK', {
@@ -15,6 +15,7 @@ function formatPrice(value: number): string {
 
 export default function CartPage() {
   const { items, removeItem, updateQuantity, totalPrice, ready } = useCart();
+  const { config, error: shippingError } = useShippingConfig();
 
   // Wait until the saved cart is loaded, so "empty cart" does not flash
   if (!ready) return null;
@@ -155,14 +156,14 @@ export default function CartPage() {
           </div>
           <div className="mt-2 flex items-center justify-between text-sm">
             <span style={{ color: 'var(--color-muted)' }}>Delivery</span>
-            <span style={{ color: 'var(--color-ink)' }}>{formatPrice(DELIVERY_FEE)}</span>
+            <span style={{ color: 'var(--color-ink)' }}>{config?.mode === "flat" ? formatPrice(config.flatFee) : shippingError ? "Unavailable" : "Calculated at checkout"}</span>
           </div>
           <div
             className="mt-4 flex items-center justify-between border-t pt-4 text-base font-bold"
             style={{ borderColor: 'var(--color-line)', color: 'var(--color-ink)' }}
           >
-            <span>Total</span>
-            <span>{formatPrice(totalPrice + DELIVERY_FEE)}</span>
+            <span>{config?.mode === "flat" ? "Total" : "Subtotal before delivery"}</span>
+            <span>{formatPrice(totalPrice + (config?.mode === "flat" ? config.flatFee : 0))}</span>
           </div>
           <Link
             href="/checkout"

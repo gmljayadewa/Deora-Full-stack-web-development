@@ -410,9 +410,9 @@ export default function AdminBlogPage() {
     "rounded-lg border px-3 py-2 text-sm font-semibold transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60";
 
   return (
-    <main className="min-h-screen bg-[#F7F8F2] px-4 py-8 text-gray-900 sm:px-8">
-      <div className="mx-auto max-w-6xl">
-        <AdminPageHeader title="Blog Management" description="Create articles, manage posts and publish content."></AdminPageHeader><section className="mb-6 grid gap-4 sm:grid-cols-3"><AdminStatCard title="Total Posts" value={posts.length} tone={4}/><AdminStatCard title="Published" value={posts.filter(p=>p.published).length} tone={0}/><AdminStatCard title="Drafts" value={posts.filter(p=>!p.published).length} tone={2}/></section>
+    <main className="mx-auto max-w-[1600px] px-4 py-7 sm:px-7 lg:px-9 lg:py-9 min-h-screen bg-[#F7F8F2] text-gray-900">
+      <div className="w-full">
+        <AdminPageHeader title="Blog Management" description="Create articles, manage posts and publish content."></AdminPageHeader><section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"><AdminStatCard title="Total Posts" value={posts.length} tone={4}/><AdminStatCard title="Published" value={posts.filter(p=>p.published).length} tone={0}/><AdminStatCard title="Drafts" value={posts.filter(p=>!p.published).length} tone={2}/><AdminStatCard title="Vlogs" value={posts.filter((post) => post.contentType === "VLOG").length} tone={6}/></section>
 
         {error && (
           <div

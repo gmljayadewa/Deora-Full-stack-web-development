@@ -12,7 +12,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useCart } from "../../context/CartContext";
-import { DELIVERY_FEE } from "../../lib/shipping";
+import { useShippingConfig } from "@/hooks/useShippingConfig";
+import {
+  DISTRICTS_BY_PROVINCE, SHIPPING_METHODS, provinceForDistrict,
+  type QuoteResponse, type ShippingMethod,
+} from "@/lib/shipping-policy";
+import {
+  formatDeliveryAddress, MANUAL_POSTAL_AREA, postalAreaKey,
+  postalAreasForDistrict, validateDeliveryAddress,
+} from "@/lib/postal-address";
 import type { Product } from "@/lib/products";
 import { CARD_PAYMENTS_ENABLED } from "@/lib/features";
 import {
@@ -90,16 +98,98 @@ function CheckoutContent() {
     address: "",
     city: "",
     postalCode: "",
+    postalArea: "",
     province: "",
+    district: "",
     note: "",
   });
 
   const handleChange = (field: string, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormData((prev) => ({
+      ...prev, [field]: value,
+      ...(field === "province" ? { district: "" } : {}),
+      ...(["province", "district"].includes(field) ? { city: "", postalCode: "", postalArea: "" } : {}),
+    }));
   };
+
+  const { config, error: configError } = useShippingConfig();
+  const zoneMode = config?.mode === "zones";
+  const [deliveryMethod, setDeliveryMethod] = useState<ShippingMethod | "">("");
+  const [quoteResult, setQuoteResult] = useState<{ key: string; quote?: QuoteResponse; error?: string } | null>(null);
+  const [reloadQuote, setReloadQuote] = useState(0);
+  const quoteBody = zoneMode && formData.district && method && checkoutItems.length
+    ? JSON.stringify({
+        district: formData.district, paymentMethod: method,
+        items: checkoutItems.map(({ product, quantity }) => ({ productId: product.id, quantity })),
+      })
+    : "";
+  const quoteKey = quoteBody ? `${quoteBody}:${reloadQuote}` : "";
+  const currentQuote = quoteResult?.key === quoteKey ? quoteResult.quote : undefined;
+  const quoteError = quoteResult?.key === quoteKey ? quoteResult.error : undefined;
+  const selectedDelivery = currentQuote?.options.find(option => option.method === deliveryMethod);
+  const fee = zoneMode ? selectedDelivery?.fee : config?.mode === "flat" ? config.flatFee : undefined;
+  const shownSubtotal = currentQuote ? currentQuote.subtotalCents / 100 : subtotal;
+  const districts = DISTRICTS_BY_PROVINCE[formData.province as keyof typeof DISTRICTS_BY_PROVINCE] ?? [];
+  const postalAreas = postalAreasForDistrict(formData.district);
+  const manualPostalArea = formData.postalArea === MANUAL_POSTAL_AREA;
+
+  function selectPostalArea(key: string) {
+    const area = postalAreas.find(item => postalAreaKey(item) === key);
+    setFormData(prev => ({
+      ...prev, postalArea: key,
+      city: area?.[0] ?? "", postalCode: area?.[1] ?? "",
+    }));
+  }
+
+  useEffect(() => {
+    if (!quoteBody || !quoteKey || !user || !authReady) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      fetch("/api/shipping/quote", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: quoteBody, cache: "no-store", signal: controller.signal,
+      }).then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || "Delivery options unavailable.");
+        if (!controller.signal.aborted) setQuoteResult({ key: quoteKey, quote: data });
+      }).catch(error => {
+        if (!controller.signal.aborted) setQuoteResult({
+          key: quoteKey, error: error instanceof Error ? error.message : "Delivery options unavailable.",
+        });
+      });
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [quoteBody, quoteKey, user, authReady]);
 
   const [loading, setLoading] = useState(false);
   const paymentRef = useRef<HTMLDivElement>(null);
+  const deliveryMethodRef = useRef<HTMLFieldSetElement>(null);
+  const addressAutoScrolled = useRef(false);
+
+  const addressReady = zoneMode
+    ? Boolean(formData.postalArea) && validateDeliveryAddress({
+        street: formData.address, province: formData.province, district: formData.district,
+        city: formData.city, postalCode: formData.postalCode, manual: manualPostalArea,
+      }, formData.district).ok
+    : [formData.address, formData.city, formData.postalCode, formData.province].every(value => value.trim());
+
+  function scrollToSection(section: HTMLElement | null) {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    section?.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  }
+
+  function scrollToDeliveryMethod() {
+    scrollToSection(deliveryMethodRef.current);
+  }
+
+  function continueFromAddress() {
+    if (!addressReady) return;
+    addressAutoScrolled.current = true;
+    scrollToSection(zoneMode && method ? deliveryMethodRef.current : paymentRef.current);
+  }
 
   const submittingRef = useRef(false);
 
@@ -148,11 +238,37 @@ function CheckoutContent() {
       });
       return;
     }
+    if (!config || (zoneMode && (!selectedDelivery || !currentQuote))) {
+      alert("Select an available delivery method before placing your order.");
+      return;
+    }
+    const deliveryAddress = zoneMode ? {
+      street: formData.address, province: formData.province, district: formData.district,
+      city: formData.city, postalCode: formData.postalCode, manual: manualPostalArea,
+    } : undefined;
+    const addressResult = deliveryAddress
+      ? validateDeliveryAddress(deliveryAddress, formData.district)
+      : null;
+    if (addressResult && !addressResult.ok) {
+      alert(addressResult.message);
+      return;
+    }
+    if (zoneMode && (!formData.postalArea || provinceForDistrict(formData.district) !== formData.province)) {
+      alert("Select the correct province, district and postal area.");
+      return;
+    }
+    const shippingSelection = zoneMode && selectedDelivery ? {
+      district: formData.district, method: selectedDelivery.method,
+      expectedFee: selectedDelivery.fee, expectedWeightGrams: selectedDelivery.weightGrams,
+      expectedTotalCents: selectedDelivery.totalCents,
+    } : undefined;
     submittingRef.current = true;
 
     setLoading(true);
 
-    const shippingAddress = `${formData.address},${formData.city},${formData.postalCode},${formData.province}`;
+    const shippingAddress = addressResult?.ok
+      ? formatDeliveryAddress(addressResult.address)
+      : `${formData.address},${formData.city},${formData.postalCode},${formData.province}`;
     const lineItems = checkoutItems.map(({ product, quantity }) => ({
       productId: product.id,
       quantity,
@@ -168,6 +284,7 @@ function CheckoutContent() {
           note: formData.note,
           shippingAddress,
           items: lineItems,
+          ...(shippingSelection ? { shippingSelection, deliveryAddress } : {}),
         };
 
         const payloadFingerprint = JSON.stringify(orderPayload);
@@ -210,6 +327,7 @@ function CheckoutContent() {
           } catch {
             // response was not JSON
           }
+          if (res.status === 409 && zoneMode) setReloadQuote(n => n + 1);
           throw new Error(message);
         }
 
@@ -229,7 +347,7 @@ function CheckoutContent() {
             `New order #${data.orderId}\n${lines}\n` +
             `Total: ${formatPrice(data.total)}\n` +
             `Name: ${formData.fullName}\nPhone: ${formData.phone}\n` +
-            `Address: ${formData.address}, ${formData.city}`;
+            `Address: ${shippingAddress}`;
           window.location.href = `https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
           return;
         }
@@ -248,6 +366,7 @@ function CheckoutContent() {
         body: JSON.stringify({
           shippingAddress,
           items: lineItems,
+          ...(shippingSelection ? { shippingSelection, deliveryAddress } : {}),
         }),
       });
 
@@ -269,6 +388,7 @@ function CheckoutContent() {
         } catch {
           // response was not JSON
         }
+        if (res.status === 409 && zoneMode) setReloadQuote(n => n + 1);
         console.error("initiate failed:", res.status, message);
         throw new Error(message);
       }
@@ -437,7 +557,12 @@ function CheckoutContent() {
             </div>
           </div>
 
-          <div>
+          <div onBlur={event => {
+            // Advance only after leaving the completed address section, never during typing.
+            if (!addressAutoScrolled.current && addressReady && !event.currentTarget.contains(event.relatedTarget)) {
+              continueFromAddress();
+            }
+          }}>
             <h2
               className="font-display text-lg font-bold"
               style={{ color: "var(--color-ink)" }}
@@ -445,82 +570,144 @@ function CheckoutContent() {
               Delivery Address
             </h2>
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <label
-                  className="text-sm font-medium"
-                  style={{ color: "var(--color-ink)" }}
-                >
-                  Street Address
-                </label>
-                <input
-                  required
-                  type="text"
-                  value={formData.address}
-                  onChange={(e) => handleChange("address", e.target.value)}
-                  className="mt-1 w-full rounded-md border px-4 py-2 text-sm outline-none"
-                  style={{
-                    borderColor: "var(--color-line)",
-                    color: "var(--color-ink)",
-                  }}
-                />
-              </div>
-              <div>
-                <label
-                  className="text-sm font-medium"
-                  style={{ color: "var(--color-ink)" }}
-                >
-                  City
-                </label>
-                <input
-                  required
-                  type="text"
-                  value={formData.city}
-                  onChange={(e) => handleChange("city", e.target.value)}
-                  className="mt-1 w-full rounded-md border px-4 py-2 text-sm outline-none"
-                  style={{
-                    borderColor: "var(--color-line)",
-                    color: "var(--color-ink)",
-                  }}
-                />
-              </div>
-              <div>
-                <label
-                  className="text-sm font-medium"
-                  style={{ color: "var(--color-ink)" }}
-                >
-                  Postal Code
-                </label>
-                <input
-                  required
-                  type="text"
-                  value={formData.postalCode}
-                  onChange={(e) => handleChange("postalCode", e.target.value)}
-                  className="mt-1 w-full rounded-md border px-4 py-2 text-sm outline-none"
-                  style={{
-                    borderColor: "var(--color-line)",
-                    color: "var(--color-ink)",
-                  }}
-                />
-              </div>
-              <div>
-                <label
-                  className="text-sm font-medium"
-                  style={{ color: "var(--color-ink)" }}
-                >
-                  Province
-                </label>
-                <input
-                  required
-                  type="text"
-                  value={formData.province}
-                  onChange={(e) => handleChange("province", e.target.value)}
-                  className="mt-1 w-full rounded-md border px-4 py-2 text-sm outline-none"
-                  style={{
-                    borderColor: "var(--color-line)",
-                    color: "var(--color-ink)",
-                  }}
-                />
-              </div>
+              {zoneMode ? (
+                <>
+                  <label className="text-sm font-medium sm:col-span-2">
+                    Country
+                    <input value="Sri Lanka" readOnly className="mt-1 w-full rounded-md border border-gray-300 bg-gray-50 px-3 py-2 text-sm" />
+                  </label>
+                  <label className="text-sm font-medium">
+                    Province
+                    <select required value={formData.province} onChange={e => handleChange("province", e.target.value)}
+                      className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm">
+                      <option value="">Select province</option>
+                      {Object.keys(DISTRICTS_BY_PROVINCE).map(province => <option key={province}>{province}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-sm font-medium">
+                    District
+                    <select required value={formData.district} disabled={!formData.province}
+                      onChange={e => handleChange("district", e.target.value)}
+                      className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm">
+                      <option value="">Select district</option>
+                      {districts.map(district => <option key={district}>{district}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-sm font-medium sm:col-span-2">
+                    City / postal area
+                    <select required disabled={!formData.district} value={formData.postalArea}
+                      onChange={e => selectPostalArea(e.target.value)}
+                      className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm">
+                      <option value="">Select your postal area</option>
+                      {postalAreas.map(area => (
+                        <option key={postalAreaKey(area)} value={postalAreaKey(area)}>
+                          {area[0]} — {area[1]}
+                        </option>
+                      ))}
+                      <option value={MANUAL_POSTAL_AREA}>My city is not listed</option>
+                    </select>
+                  </label>
+                  {manualPostalArea && (
+                    <label className="text-sm font-medium">
+                      City / postal town
+                      <input required type="text" maxLength={120} value={formData.city}
+                        onChange={e => handleChange("city", e.target.value)}
+                        className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+                    </label>
+                  )}
+                  <label className="text-sm font-medium">
+                    Postal code
+                    <input required type="text" inputMode="numeric" pattern="[0-9]{5}" maxLength={5}
+                      readOnly={!manualPostalArea} value={formData.postalCode}
+                      onChange={e => handleChange("postalCode", e.target.value)}
+                      className={`mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm ${manualPostalArea ? "bg-white" : "bg-gray-50"}`} />
+                  </label>
+                  {manualPostalArea && (
+                    <p className="text-xs text-gray-600 sm:col-span-2">Enter your actual five-digit postal code. Deora may need to confirm a manually entered address before dispatch.</p>
+                  )}
+                  <label className="text-sm font-medium sm:col-span-2">
+                    Street address
+                    <input required type="text" maxLength={1000} value={formData.address}
+                      onChange={e => handleChange("address", e.target.value)}
+                      className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+                  </label>
+                </>
+              ) : (
+                <>
+                  <div className="sm:col-span-2">
+                    <label
+                      className="text-sm font-medium"
+                      style={{ color: "var(--color-ink)" }}
+                    >
+                      Street Address
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      value={formData.address}
+                      onChange={(e) => handleChange("address", e.target.value)}
+                      className="mt-1 w-full rounded-md border px-4 py-2 text-sm outline-none"
+                      style={{
+                        borderColor: "var(--color-line)",
+                        color: "var(--color-ink)",
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      className="text-sm font-medium"
+                      style={{ color: "var(--color-ink)" }}
+                    >
+                      City
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      value={formData.city}
+                      onChange={(e) => handleChange("city", e.target.value)}
+                      className="mt-1 w-full rounded-md border px-4 py-2 text-sm outline-none"
+                      style={{
+                        borderColor: "var(--color-line)",
+                        color: "var(--color-ink)",
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      className="text-sm font-medium"
+                      style={{ color: "var(--color-ink)" }}
+                    >
+                      Postal Code
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      value={formData.postalCode}
+                      onChange={(e) => handleChange("postalCode", e.target.value)}
+                      className="mt-1 w-full rounded-md border px-4 py-2 text-sm outline-none"
+                      style={{
+                        borderColor: "var(--color-line)",
+                        color: "var(--color-ink)",
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      className="text-sm font-medium"
+                      style={{ color: "var(--color-ink)" }}
+                    >
+                      Province
+                    </label>
+                      <input
+                        required type="text" value={formData.province}
+                        onChange={e => handleChange("province", e.target.value)}
+                        className="mt-1 w-full rounded-md border px-4 py-2 text-sm outline-none"
+                        style={{ borderColor: "var(--color-line)", color: "var(--color-ink)" }}
+                      />
+
+                  </div>
+                </>
+              )}
               <div className="sm:col-span-2">
                 <label
                   className="text-sm font-medium"
@@ -539,11 +726,20 @@ function CheckoutContent() {
                 />
               </div>
             </div>
+            <button
+              type="button"
+              disabled={!addressReady}
+              onClick={continueFromAddress}
+              className="mt-4 inline-flex items-center gap-2 rounded-md border border-[#1B4332] px-3 py-2 text-sm font-semibold text-[#1B4332] disabled:opacity-40"
+            >
+              {zoneMode && method ? "Continue to delivery method" : "Continue to payment"}
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
           </div>
 
           {/* ===== ගෙවීම් ක්‍රමය තෝරන කොටස ===== */}
           {/* ref={paymentRef}: ක්‍රමයක් නොතෝරා submit කළාම මෙතැනට scroll වෙනවා */}
-          <div ref={paymentRef}>
+          <div ref={paymentRef} className="scroll-mt-40">
             <h2
               className="font-display text-lg font-bold"
               style={{ color: "var(--color-ink)" }}
@@ -570,6 +766,7 @@ function CheckoutContent() {
                     onChange={() => {
                       setMethod(m);
                       setMethodError("");
+                      if (zoneMode && formData.district) scrollToDeliveryMethod();
                     }}
                     className="mt-1"
                   />
@@ -590,12 +787,50 @@ function CheckoutContent() {
                 </label>
               ))}
             </div>
+            {zoneMode && formData.district && method && !selectedDelivery && (
+              <button
+                type="button"
+                onClick={scrollToDeliveryMethod}
+                className="mt-3 text-sm font-semibold text-[#1B4332] underline underline-offset-4"
+              >
+                Choose delivery method
+              </button>
+            )}
             {methodError && (
               <p className="mt-2 text-sm" style={{ color: "#b91c1c" }}>
                 {methodError}
               </p>
             )}
           </div>
+          {zoneMode && (
+            <fieldset ref={deliveryMethodRef} className="scroll-mt-40 space-y-3 rounded-lg border border-gray-200 p-4">
+              <legend className="px-2 font-semibold text-[#1B4332]">Delivery method</legend>
+              {!formData.district || !method ? (
+                <p className="text-sm text-gray-600">Select a district and payment method to see available delivery options.</p>
+              ) : quoteError ? (
+                <div role="alert" className="text-sm text-red-800">
+                  {quoteError} <button type="button" onClick={() => setReloadQuote(n => n + 1)} className="underline">Retry</button>
+                </div>
+              ) : !currentQuote ? (
+                <p role="status" className="text-sm text-gray-600">Calculating delivery charges…</p>
+              ) : currentQuote.options.length === 0 ? (
+                <p role="status" className="text-sm text-gray-600">No delivery service supports this district, package weight and payment method. Choose another payment method or contact us.</p>
+              ) : (
+                currentQuote.options.map(option => (
+                  <label key={option.method} className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 p-3 text-sm">
+                    <input type="radio" name="shippingMethod" value={option.method}
+                      checked={deliveryMethod === option.method} onChange={() => setDeliveryMethod(option.method)} required />
+                    <span className="flex-1">
+                      <span className="block font-semibold">{SHIPPING_METHODS[option.method]}</span>
+                      <span className="block text-xs text-gray-600">Package: {(option.weightGrams / 1000).toFixed(3)} kg</span>
+                    </span>
+                    <span className="font-medium">{formatPrice(option.fee)}</span>
+                  </label>
+                ))
+              )}
+            </fieldset>
+          )}
+          {configError && <p role="alert" className="text-sm text-red-800">{configError}</p>}
         </div>
 
         {/* Right: Order Summary */}
@@ -626,7 +861,7 @@ function CheckoutContent() {
                   {product.name} × {quantity}
                 </span>
                 <span style={{ color: "var(--color-ink)" }}>
-                  {formatPrice(product.price * quantity)}
+                  {formatPrice((currentQuote ? (currentQuote.unitPricesCents[product.id] ?? 0) / 100 : product.price) * quantity)}
                 </span>
               </div>
             ))}
@@ -638,7 +873,7 @@ function CheckoutContent() {
           >
             <span style={{ color: "var(--color-muted)" }}>Delivery</span>
             <span style={{ color: "var(--color-ink)" }}>
-              {formatPrice(DELIVERY_FEE)}
+              {fee !== undefined ? formatPrice(fee) : "Select delivery"}
             </span>
           </div>
           <div
@@ -649,7 +884,7 @@ function CheckoutContent() {
             }}
           >
             <span>Total</span>
-            <span>{formatPrice(subtotal + DELIVERY_FEE)}</span>
+            <span>{fee !== undefined ? formatPrice(shownSubtotal + fee) : "Pending delivery"}</span>
           </div>
 
           {/* ක්‍රමයක් තෝරලා නැත්නම් button එක උඩම රතු පණිවිඩය */}
@@ -661,7 +896,7 @@ function CheckoutContent() {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !config || (zoneMode && !selectedDelivery)}
             className="mt-6 flex w-full items-center justify-center gap-2 rounded-md py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 disabled:opacity-60 disabled:cursor-not-allowed"
             style={{ background: "var(--color-brand)" }}
           >
